@@ -135,9 +135,15 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
       <div id="creditInvoiceEmpty" class="empty" style="display:none">Nenhuma fatura de cartão com vencimento neste mês.</div>
     </div>
     <div class="panel">
-      <div class="panel-head"><div><h2>Compras no crédito sem cartão vinculado</h2><span class="sub">Vincule as compras antigas para incluí-las nas faturas.</span></div><span class="sub" id="unlinkedCreditCount">0 compras</span></div>
+      <div class="panel-head" style="flex-wrap:wrap">
+        <div><h2>Compras no crédito sem cartão vinculado</h2><span class="sub">Histórico de todos os meses. Vincule individualmente ou em lote — use o lote somente se todas forem do mesmo cartão.</span><div class="sub" id="unlinkedCreditCount">0 compras</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="bulkCreditCardId" aria-label="Cartão para vinculação em lote"><option value="">Selecione o cartão</option></select>
+          <button class="secondary" id="bulkCreditLinkBtn" type="button" onclick="bulkLinkCreditPurchases()">Vincular todas</button>
+        </div>
+      </div>
       <div class="tablewrap"><table><thead><tr><th>Data da compra</th><th>Descrição</th><th>Valor</th><th>Status atual</th><th>Ação</th></tr></thead><tbody id="unlinkedCreditRows"></tbody></table></div>
-      <div id="unlinkedCreditEmpty" class="empty" style="display:none">Não há compras no crédito sem cartão neste mês.</div>
+      <div id="unlinkedCreditEmpty" class="empty" style="display:none">Não há compras no crédito aguardando vínculo.</div>
     </div>
   </section>
   <section id="fixed" style="display:none">
@@ -308,8 +314,15 @@ function refreshCreditCardSelect(selectedId){
  const select=$('creditCardId');
  if(!select)return;
  const current=selectedId!==undefined?String(selectedId||''):String(select.value||'');
- select.innerHTML='<option value="">Selecione um cartão</option>'+creditCards.map(card=>'<option value="'+esc(card.id)+'">'+esc(card.name)+'</option>').join('');
+ const options='<option value="">Selecione um cartão</option>'+creditCards.map(card=>'<option value="'+esc(card.id)+'">'+esc(card.name)+'</option>').join('');
+ select.innerHTML=options;
  select.value=creditCards.some(card=>String(card.id)===current)?current:'';
+ const bulk=$('bulkCreditCardId');
+ if(bulk){
+   const bulkCurrent=bulk.value;
+   bulk.innerHTML=options;
+   bulk.value=creditCards.some(card=>String(card.id)===bulkCurrent)?bulkCurrent:'';
+ }
 }
 function toggleCreditCardFields(){
  if(!$('payment'))return;
@@ -373,10 +386,26 @@ function renderCreditCards(){
  }).join('');
  $('creditInvoiceEmpty').style.display=invoices.length?'none':'block';
  $('invoiceOpenTotal').textContent=money(openTotal)+' em aberto';
- const unlinked=monthEntries().filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId).sort((a,b)=>b.date.localeCompare(a.date));
- $('unlinkedCreditCount').textContent=unlinked.length+' compra(s)';
- $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button onclick="openModal(\''+e.id+'\')" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
+ const unlinked=entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId).sort((a,b)=>b.date.localeCompare(a.date));
+ $('unlinkedCreditCount').textContent=unlinked.length+' compra(s) de todos os meses';
+ $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button onclick="openModal(\\''+e.id+'\\')" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
  $('unlinkedCreditEmpty').style.display=unlinked.length?'none':'block';
+ $('bulkCreditLinkBtn').disabled=!creditCards.length||!unlinked.length;
+}
+function bulkLinkCreditPurchases(){
+ const card=getCreditCard($('bulkCreditCardId').value);
+ if(!card){alert('Selecione o cartão para vincular as compras.');return}
+ const unlinked=entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId);
+ if(!unlinked.length){toast('Não existem compras aguardando vínculo');return}
+ const total=unlinked.reduce((sum,e)=>sum+Number(e.amount||0),0);
+ if(!confirm('Vincular as '+unlinked.length+' compras antigas ('+money(total)+') ao cartão '+card.name+'?\n\nOs vencimentos serão calculados conforme as datas das compras e o fechamento cadastrado. Compras já pagas continuarão pagas.'))return;
+ entries=entries.map(e=>{
+   if(e.type!=='Despesa'||e.payment!=='Crédito'||e.cardId)return e;
+   const dueDate=getInvoiceDueDate(e.date,card);
+   return {...e,cardId:card.id,cardNameSnapshot:card.name,invoiceDueDate:dueDate,status:e.status==='Pago'?'Pago':'Na fatura',paidAt:e.status==='Pago'?(e.paidAt||e.invoicePaidAt||null):null};
+ });
+ save();
+ toast(unlinked.length+' compras vinculadas ao cartão '+card.name);
 }
 function payCreditCardInvoice(cardId,dueDate){
  const card=getCreditCard(cardId);
