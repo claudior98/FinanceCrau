@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu Controle Financeiro</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#748096;--line:#e8ecf3;--navy:#172b4d;--blue:#356ae6;--green:#15966a;--red:#d94c5c;--amber:#b7791f;--shadow:0 8px 28px rgba(25,42,70,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:650}
+.app{display:grid;grid-template-columns:238px 1fr;min-height:100vh}.sidebar{background:var(--navy);color:#fff;padding:28px 18px;display:flex;flex-direction:column;gap:26px}.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:18px}.logo{width:38px;height:38px;border-radius:12px;background:#4778ed;display:grid;place-items:center;font-size:20px}.nav{display:grid;gap:8px}.nav button{background:transparent;color:#c7d1e3;text-align:left;padding:12px;border-radius:9px}.nav button.active,.nav button:hover{background:#29436b;color:#fff}.side-note{margin-top:auto;color:#aebbd0;font-size:12px}
+main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:26px}.eyebrow{color:var(--muted);font-size:13px}.top h1{margin:3px 0 0;font-size:27px;letter-spacing:-.7px}.actions{display:flex;gap:9px;flex-wrap:wrap}.primary{background:var(--blue);color:#fff}.secondary{background:#eaf0ff;color:#2857c7}.ghost{background:#fff;border:1px solid var(--line);color:#44516a}.month{background:#fff;border:1px solid var(--line);padding:9px 12px;border-radius:10px;color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:18px}.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.metric{padding:19px}.metric .label{color:var(--muted);font-size:13px}.metric .value{font-size:25px;font-weight:800;margin:8px 0 4px;letter-spacing:-.5px}.metric .hint{font-size:12px;color:var(--muted)}.green{color:var(--green)}.red{color:var(--red)}.blue{color:var(--blue)}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-bottom:18px}.panel{padding:20px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.panel h2{font-size:16px;margin:0}.sub{color:var(--muted);font-size:12px}.bars{display:grid;gap:13px}.barrow{display:grid;grid-template-columns:125px 1fr 90px;align-items:center;gap:10px;font-size:13px}.bartrack{height:9px;border-radius:20px;background:#edf1f7;overflow:hidden}.barfill{height:100%;background:#6689ee;border-radius:20px}.baramount{text-align:right;color:#536078;font-variant-numeric:tabular-nums}.empty{padding:25px;text-align:center;color:var(--muted);font-size:13px}
+.filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.filters input,.filters select,.field input,.field select{border:1px solid var(--line);border-radius:9px;padding:10px 11px;background:#fff;color:var(--ink);min-width:0}.filters input{flex:1;min-width:170px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th{text-align:left;color:var(--muted);font-size:12px;font-weight:650;padding:11px 10px;border-bottom:1px solid var(--line)}td{padding:13px 10px;border-bottom:1px solid #f0f2f6;font-size:13px}tr:last-child td{border-bottom:0}.pill{display:inline-block;border-radius:30px;padding:4px 8px;font-size:11px;font-weight:700;background:#edf1f7;color:#526078}.pill.paid{background:#e7f7ef;color:#16845e}.pill.pending{background:#fff4dd;color:#9b6817}.amount{font-weight:750;font-variant-numeric:tabular-nums}.row-actions button{padding:5px 8px;background:#f2f4f8;color:#526078;margin-left:4px}.footer{color:var(--muted);font-size:12px;margin:15px 2px}
+.modalback{position:fixed;inset:0;background:rgba(13,25,45,.45);display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modalback.show{display:flex}.modal{width:min(540px,100%);background:#fff;border-radius:18px;padding:23px;box-shadow:0 20px 70px rgba(0,0,0,.2)}.modal h2{margin:0 0 18px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:12px;color:#5f6c82;font-weight:650}.field input,.field select{width:100%}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172b4d;color:#fff;padding:11px 17px;border-radius:10px;box-shadow:var(--shadow);display:none;z-index:20}.toast.show{display:block}
+@media(max-width:900px){.app{grid-template-columns:1fr}.sidebar{padding:13px 16px;gap:12px}.brand{font-size:16px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap}.side-note{display:none}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}}
+@media(max-width:540px){main{padding:20px 13px}.top{align-items:flex-start;flex-direction:column}.top h1{font-size:23px}.cards{gap:9px}.metric{padding:14px}.metric .value{font-size:20px}.panel{padding:15px}.barrow{grid-template-columns:95px 1fr 75px;gap:7px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+
+.auth-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--bg)}
+.auth-card{width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:var(--shadow)}
+.auth-card h1{font-size:24px;margin:0 0 6px}.auth-card p{color:var(--muted);font-size:13px;margin:0 0 20px}
+.auth-card .field{margin:12px 0}.auth-card button{width:100%;margin-top:9px}
+.auth-message{font-size:13px;margin-top:14px;color:var(--muted);min-height:20px}
+.sync-state{font-size:11px;color:#d5e1f4;margin-top:6px}
+.user-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:540px){.auth-card{padding:21px}}
+
+</style>
+</head>
+<body>
+
+<div class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <div class="brand" style="color:var(--navy);margin-bottom:18px"><div class="logo">↗</div><span>Meu Financeiro</span></div>
+    <h1>Acesse sua conta</h1>
+    <p>Entre para sincronizar seus lançamentos entre computador e celular.</p>
+    <form id="authForm">
+      <div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></div>
+      <div class="field"><label for="authPassword">Senha</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Mínimo de 6 caracteres"></div>
+      <button class="primary" id="loginBtn" type="submit">Entrar</button>
+      <button class="secondary" id="signupBtn" type="button">Criar minha conta</button>
+    </form>
+    <div class="auth-message" id="authMessage" role="status"></div>
+  </div>
+</div>
+
+<div class="app" id="appShell" style="display:none">
+<aside class="sidebar">
+  <div class="brand"><div class="logo">↗</div><span>Meu Financeiro</span></div>
+  <nav class="nav">
+    <button class="active" id="navDash" onclick="showSection('dashboard')">▦ &nbsp; Visão geral</button>
+    <button id="navTrans" onclick="showSection('transactions')">↔ &nbsp; Lançamentos</button>
+    <button id="navFixed" onclick="showSection('fixed')">▣ &nbsp; Contas fixas</button>
+  </nav>
+  <div class="side-note">Seus dados são sincronizados na nuvem.<div class="sync-state" id="syncState">Aguardando conexão...</div><br>Faça backup regularmente.</div>
+</aside>
+<main>
+  <div class="top">
+    <div><div class="eyebrow">CONTROLE PESSOAL</div><h1 id="pageTitle">Visão geral</h1></div>
+    <div class="actions">
+      <div class="user-actions"><span class="sub" id="signedInEmail"></span><button class="ghost" onclick="logout()">Sair</button></div>
+      <input class="month" type="month" id="monthPicker">
+      <button class="ghost" onclick="exportBackup()">Backup JSON</button>
+      <button class="ghost" onclick="$('importFile').click()">Importar backup</button>
+      <input id="importFile" type="file" accept=".json,application/json,.csv,text/csv" hidden onchange="importBackup(event)">
+      <button class="ghost" onclick="exportCSV()">Exportar CSV</button>
+      <button class="primary" onclick="openModal()">＋ Novo lançamento</button>
+    </div>
+  </div>
+  <section id="dashboard">
+    <div class="cards">
+      <div class="card metric"><div class="label">Receitas do mês</div><div class="value green" id="incomeTotal">R$ 0,00</div><div class="hint">Entradas registradas</div></div>
+      <div class="card metric"><div class="label">Despesas do mês</div><div class="value red" id="expenseTotal">R$ 0,00</div><div class="hint">Gastos registrados</div></div>
+      <div class="card metric"><div class="label">Saldo do mês</div><div class="value blue" id="balanceTotal">R$ 0,00</div><div class="hint">Receitas menos despesas</div></div>
+      <div class="card metric"><div class="label">Contas pendentes</div><div class="value" id="pendingTotal">R$ 0,00</div><div class="hint">Despesas ainda não pagas</div></div>
+    </div>
+    <div class="card metric" style="margin-bottom:18px">
+      <div class="label">Parcelas pendentes futuras</div>
+      <div class="value" id="futureInstallmentsTotal">R$ 0,00</div>
+      <div class="hint">Compromissos parcelados depois do mês selecionado</div>
+    </div>
+    <div class="grid">
+      <div class="panel"><div class="panel-head"><h2>Despesas por categoria</h2><span class="sub">No mês selecionado</span></div><div class="bars" id="categoryBars"><div class="empty">Adicione despesas para visualizar o gráfico.</div></div></div>
+      <div class="panel"><div class="panel-head"><h2>Resumo do mês</h2><span class="sub" id="monthLabel"></span></div><div style="display:grid;gap:15px">
+        <div><div class="sub">Percentual da receita comprometida</div><div style="font-size:28px;font-weight:800;margin-top:5px" id="commitment">0%</div><div class="bartrack" style="height:11px;margin-top:9px"><div class="barfill" id="commitmentBar" style="width:0%"></div></div></div>
+        <div style="border-top:1px solid var(--line);padding-top:13px;display:flex;justify-content:space-between"><span class="sub">Lançamentos no mês</span><b id="countMonth">0</b></div>
+        <div style="display:flex;justify-content:space-between"><span class="sub">Despesas pagas</span><b id="paidTotal">R$ 0,00</b></div>
+        <div style="display:flex;justify-content:space-between"><span class="sub">Despesas pendentes</span><b id="pendingCount">0</b></div>
+      </div></div>
+    </div>
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head"><h2>Compras parceladas</h2><span class="sub">Visão completa, independente do mês selecionado</span></div>
+      <div class="tablewrap"><table><thead><tr><th>Compra</th><th>Parcelamento</th><th>Valor total</th><th>Pagas</th><th>Pendentes</th><th>Próxima parcela</th></tr></thead><tbody id="installmentRows"></tbody></table></div>
+      <div id="installmentEmpty" class="empty">Nenhuma compra parcelada cadastrada.</div>
+    </div>
+    <div class="panel"><div class="panel-head"><h2>Últimos lançamentos</h2><button class="secondary" onclick="showSection('transactions')">Ver todos</button></div><div class="tablewrap"><table><thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Status</th><th style="text-align:right">Valor</th></tr></thead><tbody id="recentRows"></tbody></table></div><div id="recentEmpty" class="empty">Nenhum lançamento neste mês ainda.</div></div>
+  </section>
+  <section id="fixed" style="display:none">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2>Contas fixas de <span id="fixedYearLabel"></span></h2><div class="sub">Crie despesas recorrentes que serão lançadas mês a mês até dezembro do ano atual.</div></div>
+        <button class="primary" onclick="openFixedModal()">＋ Nova conta fixa</button>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Conta</th><th>Categoria</th><th>Vencimento</th><th>Valor mensal</th><th>Aplicadas</th><th>Ações</th></tr></thead><tbody id="fixedRows"></tbody></table></div>
+      <div id="fixedEmpty" class="empty" style="display:none">Nenhuma conta fixa cadastrada para este ano.</div>
+    </div>
+    <div class="footer">Ao cadastrar, o sistema cria automaticamente uma despesa pendente para cada mês restante do ano. Você poderá marcar cada mês como pago normalmente em Lançamentos.</div>
+  </section>
+  <section id="transactions" style="display:none">
+    <div class="panel">
+      <div class="panel-head"><h2>Todos os lançamentos</h2><span class="sub" id="transactionCount">0 registros</span></div>
+      <div class="filters">
+        <input id="search" placeholder="Buscar por descrição..." oninput="renderTransactions()">
+        <select id="typeFilter" onchange="renderTransactions()"><option value="">Todos os tipos</option><option>Despesa</option><option>Receita</option></select>
+        <select id="statusFilter" onchange="renderTransactions()"><option value="">Todos os status</option><option>Pago</option><option>Pendente</option></select>
+        <select id="categoryFilter" onchange="renderTransactions()"><option value="">Todas as categorias</option></select>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Categoria</th><th>Pagamento</th><th>Status</th><th style="text-align:right">Valor</th><th>Ações</th></tr></thead><tbody id="transactionRows"></tbody></table></div>
+      <div id="transactionEmpty" class="empty" style="display:none">Nenhum lançamento encontrado.</div>
+    </div>
+  </section>
+  <div class="footer">Dica: seus dados são sincronizados com sua conta Supabase. Use Backup JSON para guardar uma cópia extra e Importar backup para restaurar dados.</div>
+</main>
+</div>
+
+<div class="modalback" id="modalBack" onclick="if(event.target===this)closeModal()">
+<div class="modal">
+  <h2 id="modalTitle">Novo lançamento</h2>
+  <div class="sub" style="margin:-10px 0 16px">Para compras parceladas, informe o valor total e a quantidade de parcelas. O sistema distribui os valores pelos meses seguintes.</div>
+  <form id="entryForm">
+    <input type="hidden" id="entryId">
+    <div class="formgrid">
+      <div class="field"><label for="date">Data</label><input id="date" type="date" required></div>
+      <div class="field"><label for="type">Tipo</label><select id="type"><option>Despesa</option><option>Receita</option></select></div>
+      <div class="field full"><label for="description">Descrição</label><input id="description" maxlength="90" placeholder="Ex.: supermercado, salário, internet..." required></div>
+      <div class="field"><label for="category">Categoria</label><select id="category"></select></div>
+      <div class="field"><label for="amount">Valor (R$)</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required></div>
+      <div class="field"><label for="payment">Forma de pagamento</label><select id="payment"><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Boleto</option><option>Transferência</option></select></div>
+      <div class="field"><label for="status">Status</label><select id="status"><option>Pago</option><option>Pendente</option></select></div>
+      <div class="field full" id="installmentToggleWrap" style="border:1px solid var(--line);border-radius:10px;padding:11px">
+        <label style="display:flex;align-items:center;gap:9px;color:var(--ink);font-size:13px"><input id="isInstallment" type="checkbox" onchange="toggleInstallmentFields()"> Compra parcelada no cartão</label>
+        <div class="sub" style="margin:5px 0 0 25px">Gera automaticamente uma despesa para cada parcela nos próximos meses.</div>
+      </div>
+      <div class="field" id="installmentCountWrap" style="display:none"><label for="installmentCount">Quantidade de parcelas</label><input id="installmentCount" type="number" min="2" max="60" step="1" value="2"></div>
+      <div class="field" id="installmentPreviewWrap" style="display:none"><label>Valor aproximado da parcela</label><input id="installmentPreview" disabled value="R$ 0,00"></div>
+      <div class="field full"><label for="notes">Observações (opcional)</label><input id="notes" maxlength="160" placeholder="Detalhes adicionais"></div>
+    </div>
+    <div class="modal-actions"><button type="button" class="ghost" onclick="closeModal()">Cancelar</button><button class="primary" type="submit">Salvar lançamento</button></div>
+  </form>
+</div>
+</div>
+<div class="modalback" id="fixedModalBack" onclick="if(event.target===this)closeFixedModal()">
+<div class="modal">
+  <h2>Nova conta fixa</h2>
+  <div class="sub" style="margin:-10px 0 16px">A conta será aplicada mensalmente até dezembro do ano atual.</div>
+  <form id="fixedForm">
+    <div class="formgrid">
+      <div class="field full"><label for="fixedDescription">Descrição</label><input id="fixedDescription" maxlength="90" placeholder="Ex.: aluguel, internet, academia..." required></div>
+      <div class="field"><label for="fixedCategory">Categoria</label><select id="fixedCategory"></select></div>
+      <div class="field"><label for="fixedAmount">Valor mensal (R$)</label><input id="fixedAmount" type="number" min="0.01" step="0.01" placeholder="0,00" required></div>
+      <div class="field"><label for="fixedPayment">Forma de pagamento</label><select id="fixedPayment"><option>Boleto</option><option>Pix</option><option>Débito</option><option>Crédito</option><option>Dinheiro</option><option>Transferência</option></select></div>
+      <div class="field"><label for="fixedDay">Dia do vencimento</label><input id="fixedDay" type="number" min="1" max="31" value="10" required></div>
+      <div class="field full"><label for="fixedStartMonth">Começar em</label><select id="fixedStartMonth"></select></div>
+    </div>
+    <div class="modal-actions"><button type="button" class="ghost" onclick="closeFixedModal()">Cancelar</button><button class="primary" type="submit">Criar conta fixa</button></div>
+  </form>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://gempeexctchvwmndncne.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_7Lde7NHbshIE-TM4DosgOQ_ZF3Pq6Mk";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let currentUser=null;
+let cloudSaveTimer=null;
+let cloudSaving=false;
+const categories=['Moradia','Alimentação','Mercado','Transporte','Saúde','Higiene e limpeza','Lazer','Assinaturas/Streaming','Compras','Educação','Contas (água/luz/internet)','Pets','Viagens','Outros','Investimentos'];
+const key='meuControleFinanceiro_v1';
+let entries=JSON.parse(localStorage.getItem(key)||'[]');
+const fixedKey='meuControleFinanceiro_contasFixas_v1';
+let fixedAccounts=JSON.parse(localStorage.getItem(fixedKey)||'[]');
+const $=id=>document.getElementById(id);
+const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const isoToday=()=>new Date().toISOString().slice(0,10);
+const monthNow=()=>isoToday().slice(0,7);
+// Soma meses preservando o dia quando possível e ajustando para o último dia
+// do mês de destino (ex.: 31/01 + 1 mês = 28/02 ou 29/02).
+function addMonthsToISO(dateString, months){
+ const [year,month,day]=dateString.split('-').map(Number);
+ const targetFirst=new Date(year,month-1+months,1);
+ const lastDay=new Date(targetFirst.getFullYear(),targetFirst.getMonth()+1,0).getDate();
+ const targetDay=Math.min(day,lastDay);
+ return `${targetFirst.getFullYear()}-${String(targetFirst.getMonth()+1).padStart(2,'0')}-${String(targetDay).padStart(2,'0')}`;
+}
+function save(){
+ localStorage.setItem(key,JSON.stringify(entries));
+ localStorage.setItem(fixedKey,JSON.stringify(fixedAccounts));
+ renderAll();
+ if(currentUser){
+   clearTimeout(cloudSaveTimer);
+   $('syncState').textContent='Alterações aguardando sincronização...';
+   cloudSaveTimer=setTimeout(syncToCloud,650);
+ }
+}
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200)}
+function selectedMonth(){return $('monthPicker').value||monthNow()}
+function monthEntries(){return entries.filter(e=>e.date.slice(0,7)===selectedMonth())}
+function showSection(s){
+ $('dashboard').style.display=s==='dashboard'?'block':'none';
+ $('transactions').style.display=s==='transactions'?'block':'none';
+ $('fixed').style.display=s==='fixed'?'block':'none';
+ $('pageTitle').textContent=s==='dashboard'?'Visão geral':s==='transactions'?'Lançamentos':'Contas fixas';
+ $('navDash').classList.toggle('active',s==='dashboard');
+ $('navTrans').classList.toggle('active',s==='transactions');
+ $('navFixed').classList.toggle('active',s==='fixed');
+ if(s==='transactions')renderTransactions();
+ if(s==='fixed')renderFixedAccounts();
+}
+function openModal(id=null){
+ $('entryForm').reset();$('entryId').value='';$('date').value=isoToday();$('category').innerHTML=categories.map(c=>`<option>${c}</option>`).join('');
+ $('modalTitle').textContent=id?'Editar lançamento':'Novo lançamento';
+ $('isInstallment').checked=false;$('installmentCount').value=2;toggleInstallmentFields();
+ let editingInstallment=false;
+ if(id){const e=entries.find(x=>x.id===id);if(!e)return;editingInstallment=!!e.installmentGroup;$('entryId').value=e.id;$('date').value=e.date;$('type').value=e.type;$('description').value=e.originalDescription||e.description.replace(/ \([0-9]+\/[0-9]+\)$/,'');$('category').value=e.category;$('amount').value=e.amount;$('payment').value=e.payment;$('status').value=e.status;$('notes').value=e.notes||''}
+ // Permite transformar um lançamento comum em compra parcelada durante a edição.
+ // Parcelas já geradas permanecem protegidas para evitar duplicação de grupos.
+ $('isInstallment').disabled=editingInstallment || $('type').value==='Receita';
+ $('installmentToggleWrap').style.opacity=($('isInstallment').disabled)?'.55':'1';
+ $('installmentToggleWrap').title=editingInstallment?'Esta parcela já pertence a um parcelamento. Edite a compra original para alterar o plano.':'';
+ $('modalBack').classList.add('show')
+}
+function toggleInstallmentFields(){
+ const on=$('isInstallment').checked && !$('isInstallment').disabled;
+ $('installmentCountWrap').style.display=on?'grid':'none';
+ $('installmentPreviewWrap').style.display=on?'grid':'none';
+ $('payment').value=on?'Crédito':$('payment').value;
+ if(on)$('status').value='Pendente';
+ updateInstallmentPreview();
+}
+function updateInstallmentPreview(){
+ const count=Math.max(1,Number($('installmentCount').value)||1),amount=Number($('amount').value)||0;
+ $('installmentPreview').value=money(amount/count);
+}
+$('amount').addEventListener('input',updateInstallmentPreview);
+$('installmentCount').addEventListener('input',updateInstallmentPreview);
+$('type').addEventListener('change',()=>{
+ const id=$('entryId').value;
+ const original=id?entries.find(e=>e.id===id):null;
+ if($('type').value==='Receita'){$('isInstallment').checked=false;$('isInstallment').disabled=true}
+ else{$('isInstallment').disabled=!!(original&&original.installmentGroup)}
+ $('installmentToggleWrap').style.opacity=$('isInstallment').disabled?'.55':'1';
+ toggleInstallmentFields();
+});
+function closeModal(){$('modalBack').classList.remove('show')}
+$('entryForm').addEventListener('submit',ev=>{
+ ev.preventDefault();
+ const id=$('entryId').value;
+ const base={date:$('date').value,type:$('type').value,description:$('description').value.trim(),category:$('category').value,amount:Number($('amount').value),payment:$('payment').value,status:$('status').value,notes:$('notes').value.trim()};
+ if(!base.description||!base.date||base.amount<=0)return;
+ if(id){
+   const original=entries.find(e=>e.id===id);
+   if($('isInstallment').checked && base.type==='Despesa' && original && !original.installmentGroup){
+     const count=Math.min(60,Math.max(2,parseInt($('installmentCount').value,10)||2));
+     const totalCents=Math.round(base.amount*100),baseCents=Math.floor(totalCents/count),remainder=totalCents-baseCents*count;
+     const group='parcelado-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+     entries=entries.filter(e=>e.id!==id);
+     for(let i=1;i<=count;i++){
+       const cents=baseCents+(i<=remainder?1:0);
+       entries.push({...base,id:group+'-'+i,date:addMonthsToISO(base.date,i-1),description:`${base.description} (${i}/${count})`,amount:cents/100,payment:'Crédito',status:'Pendente',installmentGroup:group,installmentNumber:i,installmentCount:count,originalDescription:base.description});
+     }
+     save();closeModal();toast(`Lançamento convertido em ${count} parcelas`);return;
+   }
+   const item={...original,...base,id};
+   entries=entries.map(e=>e.id===id?item:e);
+   save();closeModal();toast('Lançamento atualizado');return;
+ }
+ if($('isInstallment').checked && base.type==='Despesa'){
+   const count=Math.min(60,Math.max(2,parseInt($('installmentCount').value,10)||2));
+   const totalCents=Math.round(base.amount*100),baseCents=Math.floor(totalCents/count),remainder=totalCents-baseCents*count;
+   const group='parcelado-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+   for(let i=1;i<=count;i++){
+     const cents=baseCents+(i<=remainder?1:0);
+     entries.push({...base,id:group+'-'+i,date:addMonthsToISO(base.date,i-1),description:`${base.description} (${i}/${count})`,amount:cents/100,payment:'Crédito',status:'Pendente',installmentGroup:group,installmentNumber:i,installmentCount:count,originalDescription:base.description});
+   }
+   save();closeModal();toast(`${count} parcelas cadastradas`);
+ }else{
+   entries.push({...base,id:String(Date.now())});save();closeModal();toast('Lançamento salvo');
+ }
+});
+
+const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function monthDate(year,monthIndex,day){
+ const last=new Date(year,monthIndex+1,0).getDate();
+ return `${year}-${String(monthIndex+1).padStart(2,'0')}-${String(Math.min(day,last)).padStart(2,'0')}`;
+}
+function openFixedModal(){
+ $('fixedForm').reset();
+ $('fixedCategory').innerHTML=categories.map(c=>`<option>${c}</option>`).join('');
+ const now=new Date(),year=now.getFullYear(),currentMonth=now.getMonth();
+ $('fixedStartMonth').innerHTML=monthNames.map((m,i)=>`<option value="${i}" ${i===currentMonth?'selected':''}>${m}</option>`).join('');
+ $('fixedDay').value=10;
+ $('fixedModalBack').classList.add('show');
+}
+function closeFixedModal(){$('fixedModalBack').classList.remove('show')}
+function renderFixedAccounts(){
+ const year=new Date().getFullYear();
+ $('fixedYearLabel').textContent=year;
+ const rows=fixedAccounts.filter(a=>Number(a.year)===year);
+ $('fixedRows').innerHTML=rows.map(a=>{
+   const applied=entries.filter(e=>e.fixedAccountId===a.id&&Number(e.fixedYear)===year).length;
+   return `<tr><td><b>${esc(a.description)}</b></td><td>${esc(a.category)}</td><td>Todo dia ${a.day}</td><td class="amount">${money(a.amount)}</td><td>${applied}/${12-Number(a.startMonth)}</td><td class="row-actions"><button onclick="removeFixedAccount('${a.id}')" title="Excluir conta fixa">×</button></td></tr>`;
+ }).join('');
+ $('fixedEmpty').style.display=rows.length?'none':'block';
+}
+function removeFixedAccount(id){
+ const account=fixedAccounts.find(a=>a.id===id);
+ if(!account)return;
+ if(!confirm(`Excluir a regra fixa "${account.description}"? Os lançamentos mensais já criados serão mantidos.`))return;
+ fixedAccounts=fixedAccounts.filter(a=>a.id!==id);
+ save();renderFixedAccounts();toast('Conta fixa excluída; lançamentos existentes foram mantidos');
+}
+$('fixedForm').addEventListener('submit',ev=>{
+ ev.preventDefault();
+ const year=new Date().getFullYear();
+ const account={
+   id:'fixa-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
+   year,
+   description:$('fixedDescription').value.trim(),
+   category:$('fixedCategory').value,
+   amount:Math.round(Number($('fixedAmount').value)*100)/100,
+   payment:$('fixedPayment').value,
+   day:Math.min(31,Math.max(1,parseInt($('fixedDay').value,10)||1)),
+   startMonth:Math.min(11,Math.max(0,parseInt($('fixedStartMonth').value,10)||0))
+ };
+ if(!account.description||!Number.isFinite(account.amount)||account.amount<=0)return;
+ fixedAccounts.push(account);
+ for(let m=account.startMonth;m<12;m++){
+   const exists=entries.some(e=>e.fixedAccountId===account.id&&Number(e.fixedYear)===year&&Number(e.fixedMonth)===m);
+   if(exists)continue;
+   entries.push({
+     id:`${account.id}-${year}-${m+1}`,
+     date:monthDate(year,m,account.day),
+     type:'Despesa',
+     description:account.description,
+     category:account.category,
+     amount:account.amount,
+     payment:account.payment,
+     status:'Pendente',
+     notes:'Conta fixa automática',
+     fixedAccountId:account.id,
+     fixedYear:year,
+     fixedMonth:m
+   });
+ }
+ save();closeFixedModal();renderFixedAccounts();
+ toast(`Conta fixa criada para ${12-account.startMonth} mês(es) de ${year}`);
+});
+
+function renderDashboard(){
+ const list=monthEntries(),income=list.filter(e=>e.type==='Receita').reduce((s,e)=>s+e.amount,0),expense=list.filter(e=>e.type==='Despesa').reduce((s,e)=>s+e.amount,0),pending=list.filter(e=>e.type==='Despesa'&&e.status==='Pendente'),paid=list.filter(e=>e.type==='Despesa'&&e.status==='Pago').reduce((s,e)=>s+e.amount,0);
+ $('incomeTotal').textContent=money(income);$('expenseTotal').textContent=money(expense);$('balanceTotal').textContent=money(income-expense);$('balanceTotal').className='value '+(income-expense>=0?'blue':'red');$('pendingTotal').textContent=money(pending.reduce((s,e)=>s+e.amount,0));$('paidTotal').textContent=money(paid);$('pendingCount').textContent=pending.length;$('countMonth').textContent=list.length;
+ const futureInstallments=entries.filter(e=>e.type==='Despesa'&&e.installmentGroup&&e.status==='Pendente'&&e.date.slice(0,7)>selectedMonth());
+ $('futureInstallmentsTotal').textContent=money(futureInstallments.reduce((sum,e)=>sum+Number(e.amount),0));
+ const groups={};
+ entries.filter(e=>e.installmentGroup).forEach(e=>{
+   if(!groups[e.installmentGroup])groups[e.installmentGroup]={name:e.originalDescription||e.description.replace(/ \([0-9]+\/[0-9]+\)$/,''),items:[]};
+   groups[e.installmentGroup].items.push(e);
+ });
+ const groupRows=Object.values(groups).map(g=>{
+   g.items.sort((a,b)=>(a.installmentNumber||0)-(b.installmentNumber||0));
+   const total=g.items.reduce((sum,e)=>sum+Number(e.amount),0);
+   const paidCount=g.items.filter(e=>e.status==='Pago').length;
+   const pendingItems=g.items.filter(e=>e.status==='Pendente').sort((a,b)=>a.date.localeCompare(b.date));
+   const next=pendingItems[0];
+   return {name:g.name,count:g.items.length,total,paidCount,pendingCount:pendingItems.length,next};
+ }).sort((a,b)=>a.name.localeCompare(b.name));
+ $('installmentRows').innerHTML=groupRows.map(g=>`<tr><td>${esc(g.name)}</td><td>${g.count}x</td><td class="amount">${money(g.total)}</td><td>${g.paidCount}</td><td>${g.pendingCount}</td><td>${g.next?formatDate(g.next.date)+' · '+money(g.next.amount):'Quitado'}</td></tr>`).join('');
+ $('installmentEmpty').style.display=groupRows.length?'none':'block';
+ const pct=income?Math.round(expense/income*100):0;$('commitment').textContent=pct+'%';$('commitmentBar').style.width=Math.min(pct,100)+'%';$('monthLabel').textContent=new Date(selectedMonth()+'-02').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ const sums=categories.map(c=>({c,v:list.filter(e=>e.type==='Despesa'&&e.category===c).reduce((s,e)=>s+e.amount,0)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+ const max=Math.max(...sums.map(x=>x.v),1);
+ $('categoryBars').innerHTML=sums.length?sums.map(x=>`<div class="barrow"><span>${x.c}</span><div class="bartrack"><div class="barfill" style="width:${x.v/max*100}%"></div></div><span class="baramount">${money(x.v)}</span></div>`).join(''):'<div class="empty">Adicione despesas para visualizar o gráfico.</div>';
+ const recent=[...list].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+ $('recentRows').innerHTML=recent.map(e=>`<tr><td>${esc(e.description)}</td><td>${esc(e.category)}</td><td>${formatDate(e.date)}</td><td><span class="pill ${e.status==='Pago'?'paid':'pending'}">${e.status}</span></td><td class="amount" style="text-align:right;color:${e.type==='Receita'?'var(--green)':'var(--red)'}">${e.type==='Receita'?'+':'−'} ${money(e.amount)}</td></tr>`).join('');
+ $('recentEmpty').style.display=recent.length?'none':'block';
+}
+function renderTransactions(){
+ const q=$('search').value.toLowerCase(),type=$('typeFilter').value,status=$('statusFilter').value,cat=$('categoryFilter').value;
+ const list=[...entries].filter(e=>(!q||e.description.toLowerCase().includes(q)||(e.notes||'').toLowerCase().includes(q))&&(!type||e.type===type)&&(!status||e.status===status)&&(!cat||e.category===cat)).sort((a,b)=>b.date.localeCompare(a.date));
+ $('transactionRows').innerHTML=list.map(e=>`<tr><td>${formatDate(e.date)}</td><td>${esc(e.description)}</td><td>${e.type}</td><td>${esc(e.category)}</td><td>${e.payment}</td><td><span class="pill ${e.status==='Pago'?'paid':'pending'}">${e.status}</span></td><td class="amount" style="text-align:right;color:${e.type==='Receita'?'var(--green)':'var(--red)'}">${e.type==='Receita'?'+':'−'} ${money(e.amount)}</td><td class="row-actions"><button onclick="openModal('${e.id}')" title="Editar">✎</button><button onclick="removeEntry('${e.id}')" title="Excluir">×</button></td></tr>`).join('');
+ $('transactionCount').textContent=list.length+' registro(s)';$('transactionEmpty').style.display=list.length?'none':'block';
+}
+function removeEntry(id){if(confirm('Excluir este lançamento?')){entries=entries.filter(e=>e.id!==id);save();toast('Lançamento excluído')}}
+function formatDate(s){return s.split('-').reverse().join('/')}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderAll(){renderDashboard();renderTransactions()}
+
+function exportBackup(){
+ const payload={app:'Meu Financeiro',version:3,createdAt:new Date().toISOString(),entries,fixedAccounts};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-meu-financeiro-'+isoToday()+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup JSON criado');
+}
+function parseCSV(text){
+ const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
+ const parseLine=line=>{const out=[];let cur='',quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'&&line[i+1]==='"'&&quoted){cur+='"';i++}else if(ch==='"'){quoted=!quoted}else if(ch===';'&&!quoted){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out};
+ const rows=lines.map(parseLine);const header=rows.shift().map(x=>x.trim().toLowerCase());
+ const idx=name=>header.indexOf(name);
+ const needed=['data','tipo','descrição','categoria','forma de pagamento','valor','status'];
+ if(!needed.every(x=>idx(x)>=0))throw new Error('O CSV não tem o formato esperado.');
+ return rows.map((r,i)=>({id:'csv-'+Date.now()+'-'+i,date:r[idx('data')],type:r[idx('tipo')],description:r[idx('descrição')],category:r[idx('categoria')],payment:r[idx('forma de pagamento')],amount:Number(String(r[idx('valor')]).replace(/\./g,'').replace(',','.')),status:r[idx('status')],notes:r[idx('observações')]||''}))
+   .filter(e=>e.date&&e.description&&Number.isFinite(e.amount)&&e.amount>0);
+}
+async function importBackup(event){
+ const file=event.target.files[0];if(!file)return;
+ try{
+   const text=await file.text();let imported;
+   if(file.name.toLowerCase().endsWith('.csv')) imported=parseCSV(text);
+   else {
+     const parsed=JSON.parse(text);
+     imported=Array.isArray(parsed)?parsed:parsed.entries;
+     if(!Array.isArray(imported))throw new Error('Arquivo JSON sem lista de lançamentos.');
+     if(!Array.isArray(parsed))fixedAccounts=Array.isArray(parsed.fixedAccounts)?parsed.fixedAccounts:[];
+   }
+   imported=imported.filter(e=>e&&e.date&&e.description&&Number(e.amount)>0).map((e,i)=>({...e,id:String(e.id||('import-'+Date.now()+'-'+i)),amount:Number(e.amount)}));
+   if(!imported.length)throw new Error('Nenhum lançamento válido foi encontrado.');
+   if(!confirm(`Foram encontrados ${imported.length} lançamentos. Deseja substituir os dados atuais por esse backup? Faça um backup atual antes, se necessário.`))return;
+   entries=imported;save();toast(`${imported.length} lançamentos importados`);
+ }catch(err){alert('Não foi possível importar o arquivo: '+err.message)}
+ finally{event.target.value=''}
+}
+
+function exportCSV(){const rows=[['Data','Tipo','Descrição','Categoria','Forma de pagamento','Valor','Status','Observações'],...entries.map(e=>[e.date,e.type,e.description,e.category,e.payment,String(e.amount).replace('.',','),e.status,e.notes||''])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='meus-lancamentos.csv';a.click();URL.revokeObjectURL(a.href);toast('CSV exportado')}
+
+function setAuthMessage(message,isError=false){
+ const el=$('authMessage');el.textContent=message;el.style.color=isError?'var(--red)':'var(--muted)';
+}
+function setSyncMessage(message){const el=$('syncState');if(el)el.textContent=message}
+async function syncToCloud(){
+ if(!currentUser||cloudSaving)return;
+ cloudSaving=true;setSyncMessage('Sincronizando...');
+ try{
+   const payload={
+     user_id:currentUser.id,
+     transactions:entries,
+     fixed_accounts:fixedAccounts,
+     updated_at:new Date().toISOString()
+   };
+   const {error}=await supabaseClient.from('finance_data').upsert(payload,{onConflict:'user_id'});
+   if(error)throw error;
+   setSyncMessage('Sincronizado ✓');
+ }catch(error){
+   console.error('Erro ao sincronizar:',error);
+   setSyncMessage('Falha ao sincronizar. Verifique a conexão.');
+   toast('Não foi possível sincronizar: '+(error.message||'erro desconhecido'));
+ }finally{cloudSaving=false}
+}
+async function loadUserData(user){
+ currentUser=user;
+ $('authScreen').style.display='none';
+ $('appShell').style.display='grid';
+ $('signedInEmail').textContent=user.email||'Conta conectada';
+ setSyncMessage('Carregando dados da nuvem...');
+ try{
+   const {data,error}=await supabaseClient.from('finance_data')
+     .select('transactions,fixed_accounts')
+     .eq('user_id',user.id).maybeSingle();
+   if(error)throw error;
+   if(data){
+     // Mescla por ID para preservar dados locais ainda não migrados sem duplicar registros.
+     const txMap=new Map();
+     [...(Array.isArray(data.transactions)?data.transactions:[]),...entries].forEach(item=>txMap.set(String(item.id),item));
+     const fixedMap=new Map();
+     [...(Array.isArray(data.fixed_accounts)?data.fixed_accounts:[]),...fixedAccounts].forEach(item=>fixedMap.set(String(item.id),item));
+     entries=[...txMap.values()];
+     fixedAccounts=[...fixedMap.values()];
+     localStorage.setItem(key,JSON.stringify(entries));
+     localStorage.setItem(fixedKey,JSON.stringify(fixedAccounts));
+     // Envia a mescla ao banco para que os dispositivos passem a compartilhar o mesmo conjunto.
+     await syncToCloud();
+   }else{
+     // Primeiro acesso: migra automaticamente os dados que já estavam neste navegador.
+     await syncToCloud();
+   }
+   renderAll();renderFixedAccounts();
+   setSyncMessage('Sincronizado ✓');
+ }catch(error){
+   console.error('Erro ao carregar dados:',error);
+   setSyncMessage('Erro ao carregar dados');
+   alert('Não foi possível carregar seus dados do Supabase. Confira se a tabela finance_data e as políticas RLS foram criadas. Detalhe: '+(error.message||'erro desconhecido'));
+ }
+}
+async function login(event){
+ event.preventDefault();
+ const email=$('authEmail').value.trim(),password=$('authPassword').value;
+ const btn=$('loginBtn');btn.disabled=true;btn.textContent='Entrando...';
+ try{
+   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   if(data.user)await loadUserData(data.user);
+ }catch(error){setAuthMessage(error.message||'Não foi possível entrar.',true)}
+ finally{btn.disabled=false;btn.textContent='Entrar'}
+}
+async function signup(){
+ const email=$('authEmail').value.trim(),password=$('authPassword').value;
+ if(!email||password.length<6){setAuthMessage('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.',true);return}
+ const btn=$('signupBtn');btn.disabled=true;btn.textContent='Criando conta...';
+ try{
+   const {data,error}=await supabaseClient.auth.signUp({email,password});
+   if(error)throw error;
+   if(data.session&&data.user){await loadUserData(data.user)}
+   else{setAuthMessage('Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois faça login.')}
+ }catch(error){setAuthMessage(error.message||'Não foi possível criar a conta.',true)}
+ finally{btn.disabled=false;btn.textContent='Criar minha conta'}
+}
+async function logout(){
+ await supabaseClient.auth.signOut();
+ currentUser=null;
+ $('appShell').style.display='none';
+ $('authScreen').style.display='flex';
+ setAuthMessage('Você saiu da sua conta.');
+}
+$('authForm').addEventListener('submit',login);
+$('signupBtn').addEventListener('click',signup);
+supabaseClient.auth.onAuthStateChange((event,session)=>{
+ if(session?.user && !currentUser){setTimeout(()=>loadUserData(session.user),0)}
+ if(!session?.user && currentUser){currentUser=null;$('appShell').style.display='none';$('authScreen').style.display='flex'}
+});
+(async()=>{
+ const {data:{session}}=await supabaseClient.auth.getSession();
+ if(session?.user)await loadUserData(session.user);
+ else{$('authScreen').style.display='flex';$('appShell').style.display='none'}
+})();
+
+$('monthPicker').value=monthNow();$('monthPicker').addEventListener('change',renderDashboard);
+$('categoryFilter').innerHTML='<option value="">Todas as categorias</option>'+categories.map(c=>`<option>${c}</option>`).join('');
+renderAll();
+renderFixedAccounts();
+</script>
+</body>
+</html>
