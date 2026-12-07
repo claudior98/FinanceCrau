@@ -505,14 +505,25 @@ async function login(event){
  try{
    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
    if(error)throw error;
-   if(data.user)showPinGate(data.user);
+   if(data.user)await showPinGate(data.user);
  }catch(error){setAuthMessage(error.message||'Não foi possível entrar.',true)}
  finally{btn.disabled=false;btn.textContent='Entrar'}
 }
 let pendingPinUser=null;
+const ADMIN_EMAIL='claudinho.u98@gmail.com';
 const ACCESS_PIN='1921';
-function showPinGate(user){
+async function showPinGate(user){
  if(currentUser)return;
+ if((user.email||'').trim().toLowerCase()!==ADMIN_EMAIL){
+   pendingPinUser=null;
+   await supabaseClient.auth.signOut();
+   $('appShell').style.display='none';
+   $('authScreen').style.display='flex';
+   $('pinForm').style.display='none';
+   $('authForm').style.display='block';
+   setAuthMessage('Acesso restrito ao administrador autorizado.',true);
+   return;
+ }
  pendingPinUser=user;
  $('authForm').style.display='none';
  $('pinForm').style.display='block';
@@ -564,12 +575,12 @@ $('backToLoginBtn').addEventListener('click',async()=>{
  setAuthMessage('Entre novamente com seu e-mail e senha.');
 });
 supabaseClient.auth.onAuthStateChange((event,session)=>{
- if(session?.user && !currentUser){setTimeout(()=>showPinGate(session.user),0)}
+ if(session?.user && !currentUser){setTimeout(()=>{showPinGate(session.user)},0)}
  if(!session?.user && currentUser){currentUser=null;$('appShell').style.display='none';$('authScreen').style.display='flex'}
 });
 (async()=>{
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session?.user)showPinGate(session.user);
+ if(session?.user)await showPinGate(session.user);
  else{$('authScreen').style.display='flex';$('appShell').style.display='none'}
 })();
 
