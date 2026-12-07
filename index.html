@@ -382,7 +382,9 @@ function renderCreditCards(){
  if(!$('creditCardRows'))return;
  const selected=$('creditCardId')?$('creditCardId').value:'';
  refreshCreditCardSelect(selected);
- $('creditCardRows').innerHTML=creditCards.map(card=>'<tr><td><strong>'+esc(card.name)+'</strong></td><td>'+(Number(card.limit)>0?money(card.limit):'—')+'</td><td>Dia '+card.closingDay+'</td><td>Dia '+card.dueDay+'</td><td class="row-actions"><button onclick="openCardModal(\\''+card.id+'\\')" title="Editar cartão">✎</button><button onclick="removeCreditCard(\\''+card.id+'\\')" title="Excluir cartão">×</button></td></tr>').join('');
+ $('creditCardRows').innerHTML=creditCards.map(card=>'<tr><td><strong>'+esc(card.name)+'</strong></td><td>'+(Number(card.limit)>0?money(card.limit):'—')+'</td><td>Dia '+card.closingDay+'</td><td>Dia '+card.dueDay+'</td><td class="row-actions"><button class="edit-credit-card" data-card-id="'+esc(card.id)+'" title="Editar cartão">✎</button><button class="remove-credit-card" data-card-id="'+esc(card.id)+'" title="Excluir cartão">×</button></td></tr>').join('');
+ $('creditCardRows').querySelectorAll('.edit-credit-card').forEach(btn=>btn.addEventListener('click',()=>openCardModal(btn.dataset.cardId)));
+ $('creditCardRows').querySelectorAll('.remove-credit-card').forEach(btn=>btn.addEventListener('click',()=>removeCreditCard(btn.dataset.cardId)));
  $('creditCardEmpty').style.display=creditCards.length?'none':'block';
 
  const monthlyPurchases=monthEntries().filter(e=>e.type==='Despesa'&&(e.payment==='Crédito'||e.status==='Na fatura')).sort((a,b)=>b.date.localeCompare(a.date));
@@ -392,9 +394,10 @@ function renderCreditCards(){
    const cardName=card?.name||e.cardNameSnapshot||'Cartão não vinculado';
    const dueDate=e.invoiceDueDate||(card?getInvoiceDueDate(e.date,card):'');
    const dueLabel=dueDate?formatDate(dueDate):'Vincular cartão';
-   const action=e.cardId?'<button class="secondary" data-entry-id="'+esc(e.id)+'" onclick="openModal(this.dataset.entryId)">Editar</button>':'<button class="secondary" data-entry-id="'+esc(e.id)+'" onclick="openModal(this.dataset.entryId)">Vincular</button>';
+   const action=e.cardId?'<button class="secondary" data-entry-id="'+esc(e.id)+'">Editar</button>':'<button class="secondary" data-entry-id="'+esc(e.id)+'">Vincular</button>';
    return '<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td>'+esc(cardName)+'</td><td>'+dueLabel+'</td><td><span class="pill '+(e.status==='Pago'?'paid':'pending')+'">'+esc(e.status)+'</span></td><td class="amount">'+money(e.amount)+'</td><td class="row-actions">'+action+'</td></tr>';
  }).join('');
+ $('monthlyCreditRows').querySelectorAll('button[data-entry-id]').forEach(btn=>btn.addEventListener('click',()=>openModal(btn.dataset.entryId)));
  $('monthlyCreditEmpty').style.display=monthlyPurchases.length?'none':'block';
 
  const invoices=getCreditCardInvoices();
@@ -406,15 +409,17 @@ function renderCreditCards(){
    const isPaid=remaining<=0;
    openTotal+=remaining;
    const name=card?.name||invoice.items[0]?.cardNameSnapshot||'Cartão';
-   const action=isPaid?'<span class="pill paid">Paga</span>':'<button class="primary" onclick="payCreditCardInvoice(\\''+invoice.cardId+'\\',\\''+invoice.dueDate+'\\')">Quitar fatura</button>';
+   const action=isPaid?'<span class="pill paid">Paga</span>':'<button class="primary invoice-pay" data-card-id="'+esc(invoice.cardId)+'" data-due-date="'+esc(invoice.dueDate)+'">Quitar fatura</button>';
    return '<tr><td>'+esc(name)+'</td><td>'+formatDate(invoice.dueDate)+'</td><td>'+invoice.items.length+'</td><td class="amount">'+money(fullTotal)+'</td><td><span class="pill '+(isPaid?'paid':'pending')+'">'+(isPaid?'Paga':'Em aberto')+'</span></td><td>'+action+'</td></tr>';
  }).join('');
+ $('creditInvoiceRows').querySelectorAll('.invoice-pay').forEach(btn=>btn.addEventListener('click',()=>payCreditCardInvoice(btn.dataset.cardId,btn.dataset.dueDate)));
  $('creditInvoiceEmpty').style.display=invoices.length?'none':'block';
  $('invoiceOpenTotal').textContent=money(openTotal)+' em aberto';
 
  const unlinked=entries.filter(e=>e.type==='Despesa'&&(e.payment==='Crédito'||e.status==='Na fatura')&&!e.cardId).sort((a,b)=>b.date.localeCompare(a.date));
  $('unlinkedCreditCount').textContent=unlinked.length+' compra(s) de todos os meses';
- $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button data-entry-id="'+esc(e.id)+'" onclick="openModal(this.dataset.entryId)" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
+ $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button data-entry-id="'+esc(e.id)+'" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
+ $('unlinkedCreditRows').querySelectorAll('button[data-entry-id]').forEach(btn=>btn.addEventListener('click',()=>openModal(btn.dataset.entryId)));
  $('unlinkedCreditEmpty').style.display=unlinked.length?'none':'block';
  $('bulkCreditLinkBtn').disabled=!creditCards.length||!unlinked.length;
 }
@@ -435,14 +440,14 @@ function bulkLinkCreditPurchases(){
 }
 function payCreditCardInvoice(cardId,dueDate){
  const card=getCreditCard(cardId);
- const invoiceItems=entries.filter(e=>String(e.cardId||'')===String(cardId)&&e.payment==='Crédito'&&e.invoiceDueDate===dueDate);
+ const invoiceItems=entries.filter(e=>String(e.cardId||'')===String(cardId)&&(e.payment==='Crédito'||e.status==='Na fatura')&&e.invoiceDueDate===dueDate);
  const unpaid=invoiceItems.filter(e=>e.status!=='Pago');
  if(!unpaid.length){toast('Esta fatura já está paga');return}
  const total=unpaid.reduce((sum,e)=>sum+Number(e.amount||0),0);
  if(!confirm('Confirmar pagamento da fatura '+(card?.name||'do cartão')+' com vencimento em '+formatDate(dueDate)+'?\nValor restante: '+money(total)+'.\n\nAs compras serão marcadas como pagas, sem criar uma nova despesa.'))return;
  const paidAt=isoToday();
  entries=entries.map(e=>{
-   if(String(e.cardId||'')!==String(cardId)||e.payment!=='Crédito'||e.invoiceDueDate!==dueDate||e.status==='Pago')return e;
+   if(String(e.cardId||'')!==String(cardId)||(e.payment!=='Crédito'&&e.status!=='Na fatura')||e.invoiceDueDate!==dueDate||e.status==='Pago')return e;
    return {...e,status:'Pago',paidAt,invoicePaidAt:paidAt};
  });
  save();
