@@ -296,12 +296,15 @@ function showSection(s){
  $('dashboard').style.display=s==='dashboard'?'block':'none';
  $('transactions').style.display=s==='transactions'?'block':'none';
  $('fixed').style.display=s==='fixed'?'block':'none';
- $('pageTitle').textContent=s==='dashboard'?'Visão geral':s==='transactions'?'Lançamentos':'Contas fixas';
+ $('cards').style.display=s==='cards'?'block':'none';
+ $('pageTitle').textContent=s==='dashboard'?'Visão geral':s==='transactions'?'Lançamentos':s==='fixed'?'Contas fixas':'Cartões e faturas';
  $('navDash').classList.toggle('active',s==='dashboard');
  $('navTrans').classList.toggle('active',s==='transactions');
  $('navFixed').classList.toggle('active',s==='fixed');
+ $('navCards').classList.toggle('active',s==='cards');
  if(s==='transactions')renderTransactions();
  if(s==='fixed')renderFixedAccounts();
+ if(s==='cards')renderCreditCards();
 }
 function getCreditCard(id){return creditCards.find(card=>String(card.id)===String(id))}
 function getInvoiceDueDate(purchaseDate,card){
