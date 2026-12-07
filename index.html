@@ -406,7 +406,7 @@ function renderCreditCards(){
    const cardName=card?.name||e.cardNameSnapshot||'Cartão não vinculado';
    const dueDate=e.invoiceDueDate||(card?getInvoiceDueDate(e.date,card):'');
    const dueLabel=dueDate?formatDate(dueDate):'Vincular cartão';
-   const action='<button class="secondary edit-credit-purchase" data-entry-id="'+esc(e.id)+'">Editar</button>'+(e.cardId?'<button class="ghost unlink-credit-purchase" data-entry-id="'+esc(e.id)+'">Tirar da fatura</button>':'<button class="secondary edit-credit-purchase" data-entry-id="'+esc(e.id)+'">Vincular cartão</button>');
+   const action=e.cardId?'<button class="secondary edit-credit-purchase" data-entry-id="'+esc(e.id)+'">Editar</button><button class="ghost unlink-credit-purchase" data-entry-id="'+esc(e.id)+'">Tirar da fatura</button>':'<button class="secondary edit-credit-purchase" data-entry-id="'+esc(e.id)+'">Editar / vincular</button>';
    return '<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td>'+esc(cardName)+'</td><td>'+dueLabel+'</td><td><span class="pill '+(e.status==='Pago'?'paid':'pending')+'">'+esc(e.status)+'</span></td><td class="amount">'+money(e.amount)+'</td><td class="row-actions">'+action+'</td></tr>';
  }).join('');
  $('monthlyCreditRows').querySelectorAll('.edit-credit-purchase').forEach(btn=>btn.addEventListener('click',()=>openModal(btn.dataset.entryId)));
