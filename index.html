@@ -398,7 +398,7 @@ function bulkLinkCreditPurchases(){
  const unlinked=entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId);
  if(!unlinked.length){toast('Não existem compras aguardando vínculo');return}
  const total=unlinked.reduce((sum,e)=>sum+Number(e.amount||0),0);
- if(!confirm('Vincular as '+unlinked.length+' compras antigas ('+money(total)+') ao cartão '+card.name+'?\n\nOs vencimentos serão calculados conforme as datas das compras e o fechamento cadastrado. Compras já pagas continuarão pagas.'))return;
+ if(!confirm('Vincular as '+unlinked.length+' compras antigas ('+money(total)+') ao cartão '+card.name+'? Os vencimentos serão calculados pelas datas das compras e pelo fechamento cadastrado. Compras já pagas continuarão pagas.'))return;
  entries=entries.map(e=>{
    if(e.type!=='Despesa'||e.payment!=='Crédito'||e.cardId)return e;
    const dueDate=getInvoiceDueDate(e.date,card);
