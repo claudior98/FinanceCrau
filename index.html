@@ -128,11 +128,19 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
     </div>
     <div class="panel" style="margin-bottom:18px">
       <div class="panel-head">
-        <div><h2>Faturas do mês</h2><span class="sub">Faturas com vencimento no período selecionado no calendário</span></div>
+        <div><h2>Compras no cartão do mês selecionado</h2><span class="sub">Lançamentos com data no mês do calendário, mesmo quando a fatura vence no mês seguinte</span></div>
+        <strong class="amount" id="monthlyCreditTotal">R$ 0,00</strong>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Data da compra</th><th>Descrição</th><th>Cartão</th><th>Vencimento da fatura</th><th>Status</th><th>Valor</th><th>Ação</th></tr></thead><tbody id="monthlyCreditRows"></tbody></table></div>
+      <div id="monthlyCreditEmpty" class="empty" style="display:none">Nenhuma compra no cartão neste mês.</div>
+    </div>
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head">
+        <div><h2>Faturas das compras do mês selecionado</h2><span class="sub">Agrupadas pelo cartão e vencimento. A fatura pode vencer no mês seguinte.</span></div>
         <strong class="amount" id="invoiceOpenTotal">R$ 0,00 em aberto</strong>
       </div>
       <div class="tablewrap"><table><thead><tr><th>Cartão</th><th>Vencimento</th><th>Compras</th><th>Valor total</th><th>Status</th><th>Ação</th></tr></thead><tbody id="creditInvoiceRows"></tbody></table></div>
-      <div id="creditInvoiceEmpty" class="empty" style="display:none">Nenhuma fatura de cartão com vencimento neste mês.</div>
+      <div id="creditInvoiceEmpty" class="empty" style="display:none">Nenhuma fatura vinculada às compras deste mês.</div>
     </div>
     <div class="panel">
       <div class="panel-head" style="flex-wrap:wrap">
@@ -326,12 +334,15 @@ function refreshCreditCardSelect(selectedId){
 }
 function toggleCreditCardFields(){
  if(!$('payment'))return;
- const credit=$('type').value==='Despesa'&&$('payment').value==='Crédito';
+ const expense=$('type').value==='Despesa';
+ if(expense&&$('status').value==='Na fatura'&&$('payment').value!=='Crédito')$('payment').value='Crédito';
+ const credit=expense&&$('payment').value==='Crédito';
  $('creditCardWrap').style.display=credit?'grid':'none';
  $('creditCardId').required=credit;
  $('statusWrap').style.display=credit?'none':'grid';
  $('status').disabled=credit;
- if(!credit&&$('status').value==='Na fatura')$('status').value='Pendente';
+ if(credit)$('status').value='Na fatura';
+ else if($('status').value==='Na fatura')$('status').value='Pendente';
 }
 function openCardModal(id=null){
  $('creditCardForm').reset();
@@ -359,19 +370,33 @@ function removeCreditCard(id){
 }
 function getCreditCardInvoices(month=selectedMonth()){
  const invoices=new Map();
- entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&e.cardId&&e.invoiceDueDate).forEach(e=>{
+ entries.filter(e=>e.type==='Despesa'&&(e.payment==='Crédito'||e.status==='Na fatura')&&e.cardId&&e.invoiceDueDate).forEach(e=>{
    const key=String(e.cardId)+'|'+e.invoiceDueDate;
    if(!invoices.has(key))invoices.set(key,{cardId:String(e.cardId),dueDate:e.invoiceDueDate,items:[]});
    invoices.get(key).items.push(e);
  });
- return [...invoices.values()].filter(invoice=>String(invoice.dueDate).slice(0,7)===month).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+ // O seletor mensal representa o mês das compras/parcelas. O vencimento pode cair no mês seguinte.
+ return [...invoices.values()].filter(invoice=>invoice.items.some(item=>String(item.date||'').slice(0,7)===month)).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
 }
 function renderCreditCards(){
  if(!$('creditCardRows'))return;
  const selected=$('creditCardId')?$('creditCardId').value:'';
  refreshCreditCardSelect(selected);
- $('creditCardRows').innerHTML=creditCards.map(card=>'<tr><td><strong>'+esc(card.name)+'</strong></td><td>'+(Number(card.limit)>0?money(card.limit):'—')+'</td><td>Dia '+card.closingDay+'</td><td>Dia '+card.dueDay+'</td><td class="row-actions"><button onclick="openCardModal(\''+card.id+'\')" title="Editar cartão">✎</button><button onclick="removeCreditCard(\''+card.id+'\')" title="Excluir cartão">×</button></td></tr>').join('');
+ $('creditCardRows').innerHTML=creditCards.map(card=>'<tr><td><strong>'+esc(card.name)+'</strong></td><td>'+(Number(card.limit)>0?money(card.limit):'—')+'</td><td>Dia '+card.closingDay+'</td><td>Dia '+card.dueDay+'</td><td class="row-actions"><button onclick="openCardModal(\\''+card.id+'\\')" title="Editar cartão">✎</button><button onclick="removeCreditCard(\\''+card.id+'\\')" title="Excluir cartão">×</button></td></tr>').join('');
  $('creditCardEmpty').style.display=creditCards.length?'none':'block';
+
+ const monthlyPurchases=monthEntries().filter(e=>e.type==='Despesa'&&(e.payment==='Crédito'||e.status==='Na fatura')).sort((a,b)=>b.date.localeCompare(a.date));
+ $('monthlyCreditTotal').textContent=money(monthlyPurchases.reduce((sum,e)=>sum+Number(e.amount||0),0));
+ $('monthlyCreditRows').innerHTML=monthlyPurchases.map(e=>{
+   const card=getCreditCard(e.cardId);
+   const cardName=card?.name||e.cardNameSnapshot||'Cartão não vinculado';
+   const dueDate=e.invoiceDueDate||(card?getInvoiceDueDate(e.date,card):'');
+   const dueLabel=dueDate?formatDate(dueDate):'Vincular cartão';
+   const action=e.cardId?'<button class="secondary" data-entry-id="'+esc(e.id)+'" onclick="openModal(this.dataset.entryId)">Editar</button>':'<button class="secondary" data-entry-id="'+esc(e.id)+'" onclick="openModal(this.dataset.entryId)">Vincular</button>';
+   return '<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td>'+esc(cardName)+'</td><td>'+dueLabel+'</td><td><span class="pill '+(e.status==='Pago'?'paid':'pending')+'">'+esc(e.status)+'</span></td><td class="amount">'+money(e.amount)+'</td><td class="row-actions">'+action+'</td></tr>';
+ }).join('');
+ $('monthlyCreditEmpty').style.display=monthlyPurchases.length?'none':'block';
+
  const invoices=getCreditCardInvoices();
  let openTotal=0;
  $('creditInvoiceRows').innerHTML=invoices.map(invoice=>{
@@ -381,12 +406,13 @@ function renderCreditCards(){
    const isPaid=remaining<=0;
    openTotal+=remaining;
    const name=card?.name||invoice.items[0]?.cardNameSnapshot||'Cartão';
-   const action=isPaid?'<span class="pill paid">Paga</span>':'<button class="primary" onclick="payCreditCardInvoice(\''+invoice.cardId+'\',\''+invoice.dueDate+'\')">Quitar fatura</button>';
+   const action=isPaid?'<span class="pill paid">Paga</span>':'<button class="primary" onclick="payCreditCardInvoice(\\''+invoice.cardId+'\\',\\''+invoice.dueDate+'\\')">Quitar fatura</button>';
    return '<tr><td>'+esc(name)+'</td><td>'+formatDate(invoice.dueDate)+'</td><td>'+invoice.items.length+'</td><td class="amount">'+money(fullTotal)+'</td><td><span class="pill '+(isPaid?'paid':'pending')+'">'+(isPaid?'Paga':'Em aberto')+'</span></td><td>'+action+'</td></tr>';
  }).join('');
  $('creditInvoiceEmpty').style.display=invoices.length?'none':'block';
  $('invoiceOpenTotal').textContent=money(openTotal)+' em aberto';
- const unlinked=entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId).sort((a,b)=>b.date.localeCompare(a.date));
+
+ const unlinked=entries.filter(e=>e.type==='Despesa'&&(e.payment==='Crédito'||e.status==='Na fatura')&&!e.cardId).sort((a,b)=>b.date.localeCompare(a.date));
  $('unlinkedCreditCount').textContent=unlinked.length+' compra(s) de todos os meses';
  $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button data-entry-id="'+esc(e.id)+'" onclick="openModal(this.dataset.entryId)" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
  $('unlinkedCreditEmpty').style.display=unlinked.length?'none':'block';
@@ -395,12 +421,12 @@ function renderCreditCards(){
 function bulkLinkCreditPurchases(){
  const card=getCreditCard($('bulkCreditCardId').value);
  if(!card){alert('Selecione o cartão para vincular as compras.');return}
- const unlinked=entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId);
+ const unlinked=entries.filter(e=>e.type==='Despesa'&&(e.payment==='Crédito'||e.status==='Na fatura')&&!e.cardId);
  if(!unlinked.length){toast('Não existem compras aguardando vínculo');return}
  const total=unlinked.reduce((sum,e)=>sum+Number(e.amount||0),0);
  if(!confirm('Vincular as '+unlinked.length+' compras antigas ('+money(total)+') ao cartão '+card.name+'? Os vencimentos serão calculados pelas datas das compras e pelo fechamento cadastrado. Compras já pagas continuarão pagas.'))return;
  entries=entries.map(e=>{
-   if(e.type!=='Despesa'||e.payment!=='Crédito'||e.cardId)return e;
+   if(e.type!=='Despesa'||(e.payment!=='Crédito'&&e.status!=='Na fatura')||e.cardId)return e;
    const dueDate=getInvoiceDueDate(e.date,card);
    return {...e,cardId:card.id,cardNameSnapshot:card.name,invoiceDueDate:dueDate,status:e.status==='Pago'?'Pago':'Na fatura',paidAt:e.status==='Pago'?(e.paidAt||e.invoicePaidAt||null):null};
  });
@@ -478,6 +504,7 @@ function updateInstallmentPreview(){
 $('amount').addEventListener('input',updateInstallmentPreview);
 $('installmentCount').addEventListener('input',updateInstallmentPreview);
 $('payment').addEventListener('change',toggleCreditCardFields);
+$('status').addEventListener('change',toggleCreditCardFields);
 $('type').addEventListener('change',()=>{
  const id=$('entryId').value;
  const original=id?entries.find(e=>e.id===id):null;
@@ -493,7 +520,8 @@ $('entryForm').addEventListener('submit',ev=>{
  const id=$('entryId').value;
  const base={date:$('date').value,type:$('type').value,description:$('description').value.trim(),category:$('category').value,amount:Number($('amount').value),payment:$('payment').value,status:$('status').value,notes:$('notes').value.trim()};
  if(!base.description||!base.date||base.amount<=0)return;
- const isCreditExpense=base.type==='Despesa'&&base.payment==='Crédito';
+ const isCreditExpense=base.type==='Despesa'&&(base.payment==='Crédito'||base.status==='Na fatura');
+ if(isCreditExpense)base.payment='Crédito';
  const selectedCard=isCreditExpense?getCreditCard($('creditCardId').value):null;
  if(isCreditExpense&&!selectedCard){
    alert(creditCards.length?'Selecione o cartão utilizado nesta compra.':'Cadastre um cartão na seção Cartões e faturas antes de lançar uma compra no crédito.');
