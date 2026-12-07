@@ -388,7 +388,7 @@ function renderCreditCards(){
  $('invoiceOpenTotal').textContent=money(openTotal)+' em aberto';
  const unlinked=entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId).sort((a,b)=>b.date.localeCompare(a.date));
  $('unlinkedCreditCount').textContent=unlinked.length+' compra(s) de todos os meses';
- $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button onclick="openModal(\\''+e.id+'\\')" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
+ $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button data-entry-id="'+esc(e.id)+'" onclick="openModal(this.dataset.entryId)" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
  $('unlinkedCreditEmpty').style.display=unlinked.length?'none':'block';
  $('bulkCreditLinkBtn').disabled=!creditCards.length||!unlinked.length;
 }
