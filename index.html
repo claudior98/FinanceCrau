@@ -340,12 +340,21 @@ function toggleCreditCardFields(){
  const expense=$('type').value==='Despesa';
  if(expense&&$('status').value==='Na fatura'&&$('payment').value!=='Crédito')$('payment').value='Crédito';
  const credit=expense&&$('payment').value==='Crédito';
+ const linkedCredit=credit&&!!$('creditCardId').value;
  $('creditCardWrap').style.display=credit?'grid':'none';
- $('creditCardId').required=credit;
- $('statusWrap').style.display=credit?'none':'grid';
- $('status').disabled=credit;
- if(credit)$('status').value='Na fatura';
- else if($('status').value==='Na fatura')$('status').value='Pendente';
+ $('creditCardId').required=false;
+ $('statusWrap').style.display=linkedCredit?'none':'grid';
+ $('status').disabled=linkedCredit;
+ if(linkedCredit&&$('status').value!=='Pago')$('status').value='Na fatura';
+ else if(!linkedCredit&&$('status').value==='Na fatura')$('status').value='Pendente';
+}
+function removePurchaseFromInvoice(id){
+ const purchase=entries.find(e=>String(e.id)===String(id));
+ if(!purchase||!purchase.cardId)return;
+ if(!confirm('Remover este lançamento da fatura?\n\nEle continuará registrado como despesa, mas ficará sem cartão vinculado e com status Pendente. A forma de pagamento continuará como Crédito para você poder corrigi-la ao editar.'))return;
+ entries=entries.map(e=>String(e.id)===String(id)?{...e,cardId:null,cardNameSnapshot:null,invoiceDueDate:null,status:'Pendente',paidAt:null,invoicePaidAt:null}:e);
+ save();
+ toast('Lançamento removido da fatura');
 }
 function openCardModal(id=null){
  $('creditCardForm').reset();
@@ -397,10 +406,11 @@ function renderCreditCards(){
    const cardName=card?.name||e.cardNameSnapshot||'Cartão não vinculado';
    const dueDate=e.invoiceDueDate||(card?getInvoiceDueDate(e.date,card):'');
    const dueLabel=dueDate?formatDate(dueDate):'Vincular cartão';
-   const action=e.cardId?'<button class="secondary" data-entry-id="'+esc(e.id)+'">Editar</button>':'<button class="secondary" data-entry-id="'+esc(e.id)+'">Vincular</button>';
+   const action='<button class="secondary edit-credit-purchase" data-entry-id="'+esc(e.id)+'">Editar</button>'+(e.cardId?'<button class="ghost unlink-credit-purchase" data-entry-id="'+esc(e.id)+'">Tirar da fatura</button>':'<button class="secondary edit-credit-purchase" data-entry-id="'+esc(e.id)+'">Vincular cartão</button>');
    return '<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td>'+esc(cardName)+'</td><td>'+dueLabel+'</td><td><span class="pill '+(e.status==='Pago'?'paid':'pending')+'">'+esc(e.status)+'</span></td><td class="amount">'+money(e.amount)+'</td><td class="row-actions">'+action+'</td></tr>';
  }).join('');
- $('monthlyCreditRows').querySelectorAll('button[data-entry-id]').forEach(btn=>btn.addEventListener('click',()=>openModal(btn.dataset.entryId)));
+ $('monthlyCreditRows').querySelectorAll('.edit-credit-purchase').forEach(btn=>btn.addEventListener('click',()=>openModal(btn.dataset.entryId)));
+ $('monthlyCreditRows').querySelectorAll('.unlink-credit-purchase').forEach(btn=>btn.addEventListener('click',()=>removePurchaseFromInvoice(btn.dataset.entryId)));
  $('monthlyCreditEmpty').style.display=monthlyPurchases.length?'none':'block';
 
  const invoices=getCreditCardInvoices();
@@ -513,6 +523,7 @@ $('amount').addEventListener('input',updateInstallmentPreview);
 $('installmentCount').addEventListener('input',updateInstallmentPreview);
 $('payment').addEventListener('change',toggleCreditCardFields);
 $('status').addEventListener('change',toggleCreditCardFields);
+$('creditCardId').addEventListener('change',toggleCreditCardFields);
 $('type').addEventListener('change',()=>{
  const id=$('entryId').value;
  const original=id?entries.find(e=>e.id===id):null;
@@ -530,20 +541,22 @@ $('entryForm').addEventListener('submit',ev=>{
  if(!base.description||!base.date||base.amount<=0)return;
  const isCreditExpense=base.type==='Despesa'&&(base.payment==='Crédito'||base.status==='Na fatura');
  if(isCreditExpense)base.payment='Crédito';
+ const original=id?entries.find(e=>String(e.id)===String(id)):null;
  const selectedCard=isCreditExpense?getCreditCard($('creditCardId').value):null;
- if(isCreditExpense&&!selectedCard){
-   alert(creditCards.length?'Selecione o cartão utilizado nesta compra.':'Cadastre um cartão na seção Cartões e faturas antes de lançar uma compra no crédito.');
+ if(isCreditExpense&&!selectedCard&&(!original||base.status==='Na fatura')){
+   alert(creditCards.length?'Selecione um cartão para incluir esta compra na fatura.':'Cadastre um cartão na seção Cartões e faturas antes de lançar uma compra no crédito.');
    return;
  }
  const withCard=(item,date,previous=null)=>{
-   if(!isCreditExpense)return {...item,cardId:null,cardNameSnapshot:null,invoiceDueDate:null};
+   if(!isCreditExpense)return {...item,cardId:null,cardNameSnapshot:null,invoiceDueDate:null,paidAt:null,invoicePaidAt:null};
+   if(!selectedCard)return {...item,cardId:null,cardNameSnapshot:null,invoiceDueDate:null,status:item.status==='Na fatura'?'Pendente':item.status,paidAt:null,invoicePaidAt:null};
    const invoiceDueDate=getInvoiceDueDate(date,selectedCard);
    const sameInvoice=previous&&String(previous.cardId||'')===String(selectedCard.id)&&previous.invoiceDueDate===invoiceDueDate;
    const keepPaid=previous&&previous.status==='Pago'&&(!previous.cardId||sameInvoice);
    return {...item,cardId:selectedCard.id,cardNameSnapshot:selectedCard.name,invoiceDueDate,status:keepPaid?'Pago':'Na fatura',paidAt:keepPaid?(previous.paidAt||previous.invoicePaidAt||null):null};
  };
  if(id){
-   const original=entries.find(e=>e.id===id);
+   if(!original)return;
    if($('isInstallment').checked&&base.type==='Despesa'&&original&&!original.installmentGroup){
      const count=Math.min(60,Math.max(2,parseInt($('installmentCount').value,10)||2));
      const totalCents=Math.round(base.amount*100),baseCents=Math.floor(totalCents/count),remainder=totalCents-baseCents*count;
