@@ -677,17 +677,24 @@ async function importBackup(event){
  const file=event.target.files[0];if(!file)return;
  try{
    const text=await file.text();let imported;
+   let importedFixedAccounts=null,importedCreditCards=null;
    if(file.name.toLowerCase().endsWith('.csv')) imported=parseCSV(text);
    else {
      const parsed=JSON.parse(text);
      imported=Array.isArray(parsed)?parsed:parsed.entries;
      if(!Array.isArray(imported))throw new Error('Arquivo JSON sem lista de lançamentos.');
-     if(!Array.isArray(parsed)){fixedAccounts=Array.isArray(parsed.fixedAccounts)?parsed.fixedAccounts:[];creditCards=Array.isArray(parsed.creditCards)?parsed.creditCards:[];}
+     if(!Array.isArray(parsed)){
+       if(Array.isArray(parsed.fixedAccounts))importedFixedAccounts=parsed.fixedAccounts;
+       if(Array.isArray(parsed.creditCards))importedCreditCards=parsed.creditCards;
+     }
    }
    imported=imported.filter(e=>e&&e.date&&e.description&&Number(e.amount)>0).map((e,i)=>({...e,id:String(e.id||('import-'+Date.now()+'-'+i)),amount:Number(e.amount)}));
    if(!imported.length)throw new Error('Nenhum lançamento válido foi encontrado.');
    if(!confirm(`Foram encontrados ${imported.length} lançamentos. Deseja substituir os dados atuais por esse backup? Faça um backup atual antes, se necessário.`))return;
-   entries=imported;save();toast(`${imported.length} lançamentos importados`);
+   entries=imported;
+   if(importedFixedAccounts)fixedAccounts=importedFixedAccounts;
+   if(importedCreditCards)creditCards=importedCreditCards;
+   save();toast(`${imported.length} lançamentos importados`);
  }catch(err){alert('Não foi possível importar o arquivo: '+err.message)}
  finally{event.target.value=''}
 }
