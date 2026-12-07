@@ -297,7 +297,12 @@ function getInvoiceDueDate(purchaseDate,card){
  const closingDay=Math.min(31,Math.max(1,Number(card.closingDay)||1));
  const dueDay=Math.min(31,Math.max(1,Number(card.dueDay)||1));
  const monthOffset=day>closingDay?2:1;
- return monthDate(year,month-1+monthOffset,dueDay);
+ const dueMonthDate=new Date(year,month-1+monthOffset,1);
+ const dueYear=dueMonthDate.getFullYear();
+ const dueMonth=dueMonthDate.getMonth();
+ const lastDay=new Date(dueYear,dueMonth+1,0).getDate();
+ const finalDay=Math.min(dueDay,lastDay);
+ return dueYear+'-'+String(dueMonth+1).padStart(2,'0')+'-'+String(finalDay).padStart(2,'0');
 }
 function refreshCreditCardSelect(selectedId){
  const select=$('creditCardId');
