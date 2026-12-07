@@ -59,6 +59,7 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
     <button class="active" id="navDash" onclick="showSection('dashboard')">▦ &nbsp; Visão geral</button>
     <button id="navTrans" onclick="showSection('transactions')">↔ &nbsp; Lançamentos</button>
     <button id="navFixed" onclick="showSection('fixed')">▣ &nbsp; Contas fixas</button>
+    <button id="navCards" onclick="showSection('cards')">▤ &nbsp; Cartões e faturas</button>
   </nav>
   <div class="side-note">Seus dados são sincronizados na nuvem.<div class="sync-state" id="syncState">Aguardando conexão...</div><br>Faça backup regularmente.</div>
 </aside>
@@ -80,7 +81,7 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
       <div class="card metric"><div class="label">Receitas do mês</div><div class="value green" id="incomeTotal">R$ 0,00</div><div class="hint">Entradas registradas</div></div>
       <div class="card metric"><div class="label">Despesas do mês</div><div class="value red" id="expenseTotal">R$ 0,00</div><div class="hint">Gastos registrados</div></div>
       <div class="card metric"><div class="label">Saldo do mês</div><div class="value blue" id="balanceTotal">R$ 0,00</div><div class="hint">Receitas menos despesas</div></div>
-      <div class="card metric"><div class="label">Contas pendentes</div><div class="value" id="pendingTotal">R$ 0,00</div><div class="hint">Despesas ainda não pagas</div></div>
+      <div class="card metric"><div class="label">Total em aberto</div><div class="value" id="pendingTotal">R$ 0,00</div><div class="hint">Contas pendentes e compras na fatura</div></div>
     </div>
     <div class="status-grid">
       <div class="panel">
@@ -116,6 +117,29 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
     </div>
     <div class="panel"><div class="panel-head"><h2>Lançamentos do mês</h2><button class="secondary" onclick="showSection('transactions')">Ver todos</button></div><div class="tablewrap"><table><thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Status</th><th style="text-align:right">Valor</th></tr></thead><tbody id="recentRows"></tbody></table></div><div id="recentEmpty" class="empty">Nenhum lançamento neste mês ainda.</div></div>
   </section>
+  <section id="cards" style="display:none">
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head">
+        <div><h2>Meus cartões</h2><span class="sub">Cadastre o fechamento e o vencimento para organizar cada compra na fatura.</span></div>
+        <button class="primary" onclick="openCardModal()">＋ Novo cartão</button>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Cartão</th><th>Limite</th><th>Fechamento</th><th>Vencimento</th><th>Ações</th></tr></thead><tbody id="creditCardRows"></tbody></table></div>
+      <div id="creditCardEmpty" class="empty" style="display:none">Nenhum cartão cadastrado. Adicione seu cartão para começar a vincular compras às faturas.</div>
+    </div>
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head">
+        <div><h2>Faturas do mês</h2><span class="sub">Faturas com vencimento no período selecionado no calendário</span></div>
+        <strong class="amount" id="invoiceOpenTotal">R$ 0,00 em aberto</strong>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Cartão</th><th>Vencimento</th><th>Compras</th><th>Valor total</th><th>Status</th><th>Ação</th></tr></thead><tbody id="creditInvoiceRows"></tbody></table></div>
+      <div id="creditInvoiceEmpty" class="empty" style="display:none">Nenhuma fatura de cartão com vencimento neste mês.</div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><h2>Compras no crédito sem cartão vinculado</h2><span class="sub">Vincule as compras antigas para incluí-las nas faturas.</span></div><span class="sub" id="unlinkedCreditCount">0 compras</span></div>
+      <div class="tablewrap"><table><thead><tr><th>Data da compra</th><th>Descrição</th><th>Valor</th><th>Status atual</th><th>Ação</th></tr></thead><tbody id="unlinkedCreditRows"></tbody></table></div>
+      <div id="unlinkedCreditEmpty" class="empty" style="display:none">Não há compras no crédito sem cartão neste mês.</div>
+    </div>
+  </section>
   <section id="fixed" style="display:none">
     <div class="panel">
       <div class="panel-head">
@@ -133,7 +157,7 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
       <div class="filters">
         <input id="search" placeholder="Buscar por descrição..." oninput="renderTransactions()">
         <select id="typeFilter" onchange="renderTransactions()"><option value="">Todos os tipos</option><option>Despesa</option><option>Receita</option></select>
-        <select id="statusFilter" onchange="renderTransactions()"><option value="">Todos os status</option><option>Pago</option><option>Pendente</option></select>
+        <select id="statusFilter" onchange="renderTransactions()"><option value="">Todos os status</option><option>Pago</option><option>Pendente</option><option>Na fatura</option></select>
         <select id="categoryFilter" onchange="renderTransactions()"><option value="">Todas as categorias</option></select>
       </div>
       <div class="tablewrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Categoria</th><th>Pagamento</th><th>Status</th><th style="text-align:right">Valor</th><th>Ações</th></tr></thead><tbody id="transactionRows"></tbody></table></div>
@@ -157,7 +181,15 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
       <div class="field"><label for="category">Categoria</label><select id="category"></select></div>
       <div class="field"><label for="amount">Valor (R$)</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required></div>
       <div class="field"><label for="payment">Forma de pagamento</label><select id="payment"><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Boleto</option><option>Transferência</option></select></div>
-      <div class="field"><label for="status">Status</label><select id="status"><option>Pago</option><option>Pendente</option></select></div>
+      <div class="field" id="statusWrap"><label for="status">Status</label><select id="status"><option>Pago</option><option>Pendente</option><option>Na fatura</option></select></div>
+      <div class="field full" id="creditCardWrap" style="display:none">
+        <label for="creditCardId">Cartão de crédito</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="creditCardId" style="flex:1;min-width:0"><option value="">Selecione um cartão</option></select>
+          <button type="button" class="secondary" onclick="openCardModal()">＋ Cartão</button>
+        </div>
+        <div class="sub">A compra será incluída automaticamente na fatura conforme o fechamento e o vencimento cadastrados.</div>
+      </div>
       <div class="field full" id="installmentToggleWrap" style="border:1px solid var(--line);border-radius:10px;padding:11px">
         <label style="display:flex;align-items:center;gap:9px;color:var(--ink);font-size:13px"><input id="isInstallment" type="checkbox" onchange="toggleInstallmentFields()"> Compra parcelada no cartão</label>
         <div class="sub" style="margin:5px 0 0 25px">Gera automaticamente uma despesa para cada parcela nos próximos meses.</div>
@@ -187,6 +219,22 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
   </form>
 </div>
 </div>
+<div class="modalback" id="creditCardModalBack" onclick="if(event.target===this)closeCardModal()">
+<div class="modal">
+  <h2 id="creditCardModalTitle">Novo cartão</h2>
+  <div class="sub" style="margin:-10px 0 16px">Informe os dias de fechamento e vencimento conforme aparecem no aplicativo do banco.</div>
+  <form id="creditCardForm">
+    <input type="hidden" id="creditCardEditId">
+    <div class="formgrid">
+      <div class="field full"><label for="creditCardName">Nome do cartão</label><input id="creditCardName" maxlength="60" placeholder="Ex.: Nubank" required></div>
+      <div class="field full"><label for="creditCardLimit">Limite (R$, opcional)</label><input id="creditCardLimit" type="number" min="0" step="0.01" placeholder="0,00"></div>
+      <div class="field"><label for="creditCardClosingDay">Dia de fechamento</label><input id="creditCardClosingDay" type="number" min="1" max="31" step="1" placeholder="Ex.: 10" required></div>
+      <div class="field"><label for="creditCardDueDay">Dia de vencimento</label><input id="creditCardDueDay" type="number" min="1" max="31" step="1" placeholder="Ex.: 17" required></div>
+    </div>
+    <div class="modal-actions"><button type="button" class="ghost" onclick="closeCardModal()">Cancelar</button><button class="primary" type="submit">Salvar cartão</button></div>
+  </form>
+</div>
+</div>
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -201,6 +249,8 @@ const key='meuControleFinanceiro_v1';
 let entries=JSON.parse(localStorage.getItem(key)||'[]');
 const fixedKey='meuControleFinanceiro_contasFixas_v1';
 let fixedAccounts=JSON.parse(localStorage.getItem(fixedKey)||'[]');
+const creditCardsKey='meuControleFinanceiro_cartoes_v1';
+let creditCards=JSON.parse(localStorage.getItem(creditCardsKey)||'[]');
 const $=id=>document.getElementById(id);
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const isoToday=()=>new Date().toISOString().slice(0,10);
@@ -217,6 +267,7 @@ function addMonthsToISO(dateString, months){
 function save(){
  localStorage.setItem(key,JSON.stringify(entries));
  localStorage.setItem(fixedKey,JSON.stringify(fixedAccounts));
+ localStorage.setItem(creditCardsKey,JSON.stringify(creditCards));
  renderAll();
  if(currentUser){
    clearTimeout(cloudSaveTimer);
@@ -238,17 +289,143 @@ function showSection(s){
  if(s==='transactions')renderTransactions();
  if(s==='fixed')renderFixedAccounts();
 }
+function getCreditCard(id){return creditCards.find(card=>String(card.id)===String(id))}
+function getInvoiceDueDate(purchaseDate,card){
+ const parts=String(purchaseDate||'').split('-').map(Number);
+ if(parts.length!==3||!parts.every(Number.isFinite)||!card)return '';
+ const [year,month,day]=parts;
+ const closingDay=Math.min(31,Math.max(1,Number(card.closingDay)||1));
+ const dueDay=Math.min(31,Math.max(1,Number(card.dueDay)||1));
+ const monthOffset=day>closingDay?2:1;
+ return monthDate(year,month-1+monthOffset,dueDay);
+}
+function refreshCreditCardSelect(selectedId){
+ const select=$('creditCardId');
+ if(!select)return;
+ const current=selectedId!==undefined?String(selectedId||''):String(select.value||'');
+ select.innerHTML='<option value="">Selecione um cartão</option>'+creditCards.map(card=>'<option value="'+esc(card.id)+'">'+esc(card.name)+'</option>').join('');
+ select.value=creditCards.some(card=>String(card.id)===current)?current:'';
+}
+function toggleCreditCardFields(){
+ if(!$('payment'))return;
+ const credit=$('type').value==='Despesa'&&$('payment').value==='Crédito';
+ $('creditCardWrap').style.display=credit?'grid':'none';
+ $('creditCardId').required=credit;
+ $('statusWrap').style.display=credit?'none':'grid';
+ $('status').disabled=credit;
+ if(!credit&&$('status').value==='Na fatura')$('status').value='Pendente';
+}
+function openCardModal(id=null){
+ $('creditCardForm').reset();
+ $('creditCardEditId').value='';
+ $('creditCardModalTitle').textContent=id?'Editar cartão':'Novo cartão';
+ if(id){
+   const card=getCreditCard(id);if(!card)return;
+   $('creditCardEditId').value=card.id;
+   $('creditCardName').value=card.name||'';
+   $('creditCardLimit').value=card.limit||'';
+   $('creditCardClosingDay').value=card.closingDay||'';
+   $('creditCardDueDay').value=card.dueDay||'';
+ }
+ $('creditCardModalBack').classList.add('show');
+}
+function closeCardModal(){$('creditCardModalBack').classList.remove('show')}
+function removeCreditCard(id){
+ if(entries.some(e=>String(e.cardId||'')===String(id))){
+   alert('Este cartão já possui compras vinculadas. Para preservar o histórico das faturas, não é possível excluí-lo.');
+   return;
+ }
+ if(!confirm('Excluir este cartão?'))return;
+ creditCards=creditCards.filter(card=>String(card.id)!==String(id));
+ save();toast('Cartão excluído');
+}
+function getCreditCardInvoices(month=selectedMonth()){
+ const invoices=new Map();
+ entries.filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&e.cardId&&e.invoiceDueDate).forEach(e=>{
+   const key=String(e.cardId)+'|'+e.invoiceDueDate;
+   if(!invoices.has(key))invoices.set(key,{cardId:String(e.cardId),dueDate:e.invoiceDueDate,items:[]});
+   invoices.get(key).items.push(e);
+ });
+ return [...invoices.values()].filter(invoice=>String(invoice.dueDate).slice(0,7)===month).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+}
+function renderCreditCards(){
+ if(!$('creditCardRows'))return;
+ const selected=$('creditCardId')?$('creditCardId').value:'';
+ refreshCreditCardSelect(selected);
+ $('creditCardRows').innerHTML=creditCards.map(card=>'<tr><td><strong>'+esc(card.name)+'</strong></td><td>'+(Number(card.limit)>0?money(card.limit):'—')+'</td><td>Dia '+card.closingDay+'</td><td>Dia '+card.dueDay+'</td><td class="row-actions"><button onclick="openCardModal(\''+card.id+'\')" title="Editar cartão">✎</button><button onclick="removeCreditCard(\''+card.id+'\')" title="Excluir cartão">×</button></td></tr>').join('');
+ $('creditCardEmpty').style.display=creditCards.length?'none':'block';
+ const invoices=getCreditCardInvoices();
+ let openTotal=0;
+ $('creditInvoiceRows').innerHTML=invoices.map(invoice=>{
+   const card=getCreditCard(invoice.cardId);
+   const fullTotal=invoice.items.reduce((sum,e)=>sum+Number(e.amount||0),0);
+   const remaining=invoice.items.filter(e=>e.status!=='Pago').reduce((sum,e)=>sum+Number(e.amount||0),0);
+   const isPaid=remaining<=0;
+   openTotal+=remaining;
+   const name=card?.name||invoice.items[0]?.cardNameSnapshot||'Cartão';
+   const action=isPaid?'<span class="pill paid">Paga</span>':'<button class="primary" onclick="payCreditCardInvoice(\''+invoice.cardId+'\',\''+invoice.dueDate+'\')">Quitar fatura</button>';
+   return '<tr><td>'+esc(name)+'</td><td>'+formatDate(invoice.dueDate)+'</td><td>'+invoice.items.length+'</td><td class="amount">'+money(fullTotal)+'</td><td><span class="pill '+(isPaid?'paid':'pending')+'">'+(isPaid?'Paga':'Em aberto')+'</span></td><td>'+action+'</td></tr>';
+ }).join('');
+ $('creditInvoiceEmpty').style.display=invoices.length?'none':'block';
+ $('invoiceOpenTotal').textContent=money(openTotal)+' em aberto';
+ const unlinked=monthEntries().filter(e=>e.type==='Despesa'&&e.payment==='Crédito'&&!e.cardId).sort((a,b)=>b.date.localeCompare(a.date));
+ $('unlinkedCreditCount').textContent=unlinked.length+' compra(s)';
+ $('unlinkedCreditRows').innerHTML=unlinked.map(e=>'<tr><td>'+formatDate(e.date)+'</td><td>'+esc(e.description)+'</td><td class="amount">'+money(e.amount)+'</td><td>'+esc(e.status)+'</td><td class="row-actions"><button onclick="openModal(\''+e.id+'\')" title="Vincular a um cartão">Vincular cartão</button></td></tr>').join('');
+ $('unlinkedCreditEmpty').style.display=unlinked.length?'none':'block';
+}
+function payCreditCardInvoice(cardId,dueDate){
+ const card=getCreditCard(cardId);
+ const invoiceItems=entries.filter(e=>String(e.cardId||'')===String(cardId)&&e.payment==='Crédito'&&e.invoiceDueDate===dueDate);
+ const unpaid=invoiceItems.filter(e=>e.status!=='Pago');
+ if(!unpaid.length){toast('Esta fatura já está paga');return}
+ const total=unpaid.reduce((sum,e)=>sum+Number(e.amount||0),0);
+ if(!confirm('Confirmar pagamento da fatura '+(card?.name||'do cartão')+' com vencimento em '+formatDate(dueDate)+'?\nValor restante: '+money(total)+'.\n\nAs compras serão marcadas como pagas, sem criar uma nova despesa.'))return;
+ const paidAt=isoToday();
+ entries=entries.map(e=>{
+   if(String(e.cardId||'')!==String(cardId)||e.payment!=='Crédito'||e.invoiceDueDate!==dueDate||e.status==='Pago')return e;
+   return {...e,status:'Pago',paidAt,invoicePaidAt:paidAt};
+ });
+ save();
+ toast('Fatura quitada. '+unpaid.length+' compra(s) atualizada(s).');
+}
+$('creditCardForm').addEventListener('submit',ev=>{
+ ev.preventDefault();
+ const id=$('creditCardEditId').value;
+ const name=$('creditCardName').value.trim();
+ const limit=Number($('creditCardLimit').value||0);
+ const closingDay=Number($('creditCardClosingDay').value);
+ const dueDay=Number($('creditCardDueDay').value);
+ if(!name||!Number.isInteger(closingDay)||closingDay<1||closingDay>31||!Number.isInteger(dueDay)||dueDay<1||dueDay>31||limit<0){
+   alert('Confira o nome, o limite e os dias de fechamento e vencimento.');
+   return;
+ }
+ const existing=id?getCreditCard(id):null;
+ const card={...(existing||{}),id:id||String(Date.now()),name,limit,closingDay,dueDay};
+ if(existing){
+   creditCards=creditCards.map(item=>String(item.id)===String(id)?card:item);
+   entries=entries.map(e=>{
+     if(String(e.cardId||'')!==String(id)||e.status==='Pago')return e;
+     return {...e,cardNameSnapshot:name,invoiceDueDate:getInvoiceDueDate(e.date,card)};
+   });
+ }else creditCards.push(card);
+ save();
+ closeCardModal();
+ if($('creditCardId')){$('creditCardId').value=card.id;toggleCreditCardFields()}
+ toast(existing?'Cartão atualizado':'Cartão cadastrado');
+});
+
 function openModal(id=null){
- $('entryForm').reset();$('entryId').value='';$('date').value=isoToday();$('category').innerHTML=categories.map(c=>`<option>${c}</option>`).join('');
+ $('entryForm').reset();$('entryId').value='';$('date').value=isoToday();$('category').innerHTML=categories.map(c=>`<option>${c}</option>`).join('');refreshCreditCardSelect('');
  $('modalTitle').textContent=id?'Editar lançamento':'Novo lançamento';
  $('isInstallment').checked=false;$('installmentCount').value=2;toggleInstallmentFields();
  let editingInstallment=false;
- if(id){const e=entries.find(x=>x.id===id);if(!e)return;editingInstallment=!!e.installmentGroup;$('entryId').value=e.id;$('date').value=e.date;$('type').value=e.type;$('description').value=e.originalDescription||e.description.replace(/ \([0-9]+\/[0-9]+\)$/,'');$('category').value=e.category;$('amount').value=e.amount;$('payment').value=e.payment;$('status').value=e.status;$('notes').value=e.notes||''}
+ if(id){const e=entries.find(x=>x.id===id);if(!e)return;editingInstallment=!!e.installmentGroup;$('entryId').value=e.id;$('date').value=e.date;$('type').value=e.type;$('description').value=e.originalDescription||e.description.replace(/ \([0-9]+\/[0-9]+\)$/,'');$('category').value=e.category;$('amount').value=e.amount;$('payment').value=e.payment;$('status').value=e.status;$('notes').value=e.notes||'';refreshCreditCardSelect(e.cardId||'')}
  // Permite transformar um lançamento comum em compra parcelada durante a edição.
  // Parcelas já geradas permanecem protegidas para evitar duplicação de grupos.
  $('isInstallment').disabled=editingInstallment || $('type').value==='Receita';
  $('installmentToggleWrap').style.opacity=($('isInstallment').disabled)?'.55':'1';
  $('installmentToggleWrap').title=editingInstallment?'Esta parcela já pertence a um parcelamento. Edite a compra original para alterar o plano.':'';
+ toggleCreditCardFields();
  $('modalBack').classList.add('show')
 }
 function toggleInstallmentFields(){
@@ -258,6 +435,7 @@ function toggleInstallmentFields(){
  $('payment').value=on?'Crédito':$('payment').value;
  if(on)$('status').value='Pendente';
  updateInstallmentPreview();
+ toggleCreditCardFields();
 }
 function updateInstallmentPreview(){
  const count=Math.max(1,Number($('installmentCount').value)||1),amount=Number($('amount').value)||0;
@@ -265,6 +443,7 @@ function updateInstallmentPreview(){
 }
 $('amount').addEventListener('input',updateInstallmentPreview);
 $('installmentCount').addEventListener('input',updateInstallmentPreview);
+$('payment').addEventListener('change',toggleCreditCardFields);
 $('type').addEventListener('change',()=>{
  const id=$('entryId').value;
  const original=id?entries.find(e=>e.id===id):null;
@@ -272,6 +451,7 @@ $('type').addEventListener('change',()=>{
  else{$('isInstallment').disabled=!!(original&&original.installmentGroup)}
  $('installmentToggleWrap').style.opacity=$('isInstallment').disabled?'.55':'1';
  toggleInstallmentFields();
+ toggleCreditCardFields();
 });
 function closeModal(){$('modalBack').classList.remove('show')}
 $('entryForm').addEventListener('submit',ev=>{
@@ -279,34 +459,52 @@ $('entryForm').addEventListener('submit',ev=>{
  const id=$('entryId').value;
  const base={date:$('date').value,type:$('type').value,description:$('description').value.trim(),category:$('category').value,amount:Number($('amount').value),payment:$('payment').value,status:$('status').value,notes:$('notes').value.trim()};
  if(!base.description||!base.date||base.amount<=0)return;
+ const isCreditExpense=base.type==='Despesa'&&base.payment==='Crédito';
+ const selectedCard=isCreditExpense?getCreditCard($('creditCardId').value):null;
+ if(isCreditExpense&&!selectedCard){
+   alert(creditCards.length?'Selecione o cartão utilizado nesta compra.':'Cadastre um cartão na seção Cartões e faturas antes de lançar uma compra no crédito.');
+   return;
+ }
+ const withCard=(item,date,previous=null)=>{
+   if(!isCreditExpense)return {...item,cardId:null,cardNameSnapshot:null,invoiceDueDate:null};
+   const invoiceDueDate=getInvoiceDueDate(date,selectedCard);
+   const sameInvoice=previous&&String(previous.cardId||'')===String(selectedCard.id)&&previous.invoiceDueDate===invoiceDueDate;
+   const keepPaid=previous&&previous.status==='Pago'&&(!previous.cardId||sameInvoice);
+   return {...item,cardId:selectedCard.id,cardNameSnapshot:selectedCard.name,invoiceDueDate,status:keepPaid?'Pago':'Na fatura',paidAt:keepPaid?(previous.paidAt||previous.invoicePaidAt||null):null};
+ };
  if(id){
    const original=entries.find(e=>e.id===id);
-   if($('isInstallment').checked && base.type==='Despesa' && original && !original.installmentGroup){
+   if($('isInstallment').checked&&base.type==='Despesa'&&original&&!original.installmentGroup){
      const count=Math.min(60,Math.max(2,parseInt($('installmentCount').value,10)||2));
      const totalCents=Math.round(base.amount*100),baseCents=Math.floor(totalCents/count),remainder=totalCents-baseCents*count;
      const group='parcelado-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
      entries=entries.filter(e=>e.id!==id);
      for(let i=1;i<=count;i++){
        const cents=baseCents+(i<=remainder?1:0);
-       entries.push({...base,id:group+'-'+i,date:addMonthsToISO(base.date,i-1),description:`${base.description} (${i}/${count})`,amount:cents/100,payment:'Crédito',status:'Pendente',installmentGroup:group,installmentNumber:i,installmentCount:count,originalDescription:base.description});
+       const date=addMonthsToISO(base.date,i-1);
+       const item={...base,id:group+'-'+i,date,description:base.description+' ('+i+'/'+count+')',amount:cents/100,payment:'Crédito',installmentGroup:group,installmentNumber:i,installmentCount:count,originalDescription:base.description};
+       entries.push(withCard(item,date,null));
      }
-     save();closeModal();toast(`Lançamento convertido em ${count} parcelas`);return;
+     save();closeModal();toast('Lançamento convertido em '+count+' parcelas');return;
    }
-   const item={...original,...base,id};
+   const item=withCard({...original,...base,id},base.date,original);
    entries=entries.map(e=>e.id===id?item:e);
    save();closeModal();toast('Lançamento atualizado');return;
  }
- if($('isInstallment').checked && base.type==='Despesa'){
+ if($('isInstallment').checked&&base.type==='Despesa'){
    const count=Math.min(60,Math.max(2,parseInt($('installmentCount').value,10)||2));
    const totalCents=Math.round(base.amount*100),baseCents=Math.floor(totalCents/count),remainder=totalCents-baseCents*count;
    const group='parcelado-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
    for(let i=1;i<=count;i++){
      const cents=baseCents+(i<=remainder?1:0);
-     entries.push({...base,id:group+'-'+i,date:addMonthsToISO(base.date,i-1),description:`${base.description} (${i}/${count})`,amount:cents/100,payment:'Crédito',status:'Pendente',installmentGroup:group,installmentNumber:i,installmentCount:count,originalDescription:base.description});
+     const date=addMonthsToISO(base.date,i-1);
+     const item={...base,id:group+'-'+i,date,description:base.description+' ('+i+'/'+count+')',amount:cents/100,payment:'Crédito',installmentGroup:group,installmentNumber:i,installmentCount:count,originalDescription:base.description};
+     entries.push(withCard(item,date,null));
    }
-   save();closeModal();toast(`${count} parcelas cadastradas`);
+   save();closeModal();toast(count+' parcelas cadastradas na fatura do cartão');
  }else{
-   entries.push({...base,id:String(Date.now())});save();closeModal();toast('Lançamento salvo');
+   entries.push(withCard({...base,id:String(Date.now())},base.date,null));
+   save();closeModal();toast(isCreditExpense?'Compra adicionada à fatura':'Lançamento salvo');
  }
 });
 
@@ -385,15 +583,15 @@ function renderDashboard(){
  const pending=expenses.filter(e=>e.status==='Pendente').sort((a,b)=>a.date.localeCompare(b.date));
  const paidItems=expenses.filter(e=>e.status==='Pago').sort((a,b)=>b.date.localeCompare(a.date));
  const expense=expenses.reduce((s,e)=>s+Number(e.amount||0),0);
- const pendingAmount=pending.reduce((s,e)=>s+Number(e.amount||0),0);
+ const openAmount=expenses.filter(e=>e.status!=='Pago').reduce((s,e)=>s+Number(e.amount||0),0);
  const paid=paidItems.reduce((s,e)=>s+Number(e.amount||0),0);
  $('incomeTotal').textContent=money(income);
  $('expenseTotal').textContent=money(expense);
  $('balanceTotal').textContent=money(income-expense);
  $('balanceTotal').className='value '+(income-expense>=0?'blue':'red');
- $('pendingTotal').textContent=money(pendingAmount);
+ $('pendingTotal').textContent=money(openAmount);
  $('paidTotal').textContent=money(paid);
- $('pendingCount').textContent=pending.length;
+ $('pendingCount').textContent=expenses.filter(e=>e.status!=='Pago').length;
  $('countMonth').textContent=list.length;
  const renderStatusRows=(items,rowsId,countId,totalId,emptyId,emptyMessage)=>{
    $(countId).textContent=items.length+' conta(s)';
@@ -424,10 +622,10 @@ function renderTransactions(){
 function removeEntry(id){if(confirm('Excluir este lançamento?')){entries=entries.filter(e=>e.id!==id);save();toast('Lançamento excluído')}}
 function formatDate(s){return s.split('-').reverse().join('/')}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderAll(){renderDashboard();renderTransactions()}
+function renderAll(){renderDashboard();renderTransactions();renderCreditCards()}
 
 function exportBackup(){
- const payload={app:'Meu Financeiro',version:3,createdAt:new Date().toISOString(),entries,fixedAccounts};
+ const payload={app:'Meu Financeiro',version:4,createdAt:new Date().toISOString(),entries,fixedAccounts,creditCards};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-meu-financeiro-'+isoToday()+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup JSON criado');
 }
@@ -450,7 +648,7 @@ async function importBackup(event){
      const parsed=JSON.parse(text);
      imported=Array.isArray(parsed)?parsed:parsed.entries;
      if(!Array.isArray(imported))throw new Error('Arquivo JSON sem lista de lançamentos.');
-     if(!Array.isArray(parsed))fixedAccounts=Array.isArray(parsed.fixedAccounts)?parsed.fixedAccounts:[];
+     if(!Array.isArray(parsed)){fixedAccounts=Array.isArray(parsed.fixedAccounts)?parsed.fixedAccounts:[];creditCards=Array.isArray(parsed.creditCards)?parsed.creditCards:[];}
    }
    imported=imported.filter(e=>e&&e.date&&e.description&&Number(e.amount)>0).map((e,i)=>({...e,id:String(e.id||('import-'+Date.now()+'-'+i)),amount:Number(e.amount)}));
    if(!imported.length)throw new Error('Nenhum lançamento válido foi encontrado.');
@@ -460,7 +658,7 @@ async function importBackup(event){
  finally{event.target.value=''}
 }
 
-function exportCSV(){const rows=[['Data','Tipo','Descrição','Categoria','Forma de pagamento','Valor','Status','Observações'],...entries.map(e=>[e.date,e.type,e.description,e.category,e.payment,String(e.amount).replace('.',','),e.status,e.notes||''])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='meus-lancamentos.csv';a.click();URL.revokeObjectURL(a.href);toast('CSV exportado')}
+function exportCSV(){const rows=[['Data','Tipo','Descrição','Categoria','Forma de pagamento','Cartão','Vencimento da fatura','Valor','Status','Observações'],...entries.map(e=>[e.date,e.type,e.description,e.category,e.payment,e.cardNameSnapshot||'',e.invoiceDueDate||'',String(e.amount).replace('.',','),e.status,e.notes||''])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='meus-lancamentos.csv';a.click();URL.revokeObjectURL(a.href);toast('CSV exportado')}
 
 function setAuthMessage(message,isError=false){
  const el=$('authMessage');el.textContent=message;el.style.color=isError?'var(--red)':'var(--muted)';
@@ -474,6 +672,7 @@ async function syncToCloud(){
      user_id:currentUser.id,
      transactions:entries,
      fixed_accounts:fixedAccounts,
+     credit_cards:creditCards,
      updated_at:new Date().toISOString()
    };
    const {error}=await supabaseClient.from('finance_data').upsert(payload,{onConflict:'user_id'});
@@ -493,7 +692,7 @@ async function loadUserData(user){
  setSyncMessage('Carregando dados da nuvem...');
  try{
    const {data,error}=await supabaseClient.from('finance_data')
-     .select('transactions,fixed_accounts')
+     .select('transactions,fixed_accounts,credit_cards')
      .eq('user_id',user.id).maybeSingle();
    if(error)throw error;
    if(data){
@@ -504,8 +703,12 @@ async function loadUserData(user){
      [...(Array.isArray(data.fixed_accounts)?data.fixed_accounts:[]),...fixedAccounts].forEach(item=>fixedMap.set(String(item.id),item));
      entries=[...txMap.values()];
      fixedAccounts=[...fixedMap.values()];
+     const cardMap=new Map();
+     [...(Array.isArray(data.credit_cards)?data.credit_cards:[]),...creditCards].forEach(item=>cardMap.set(String(item.id),item));
+     creditCards=[...cardMap.values()];
      localStorage.setItem(key,JSON.stringify(entries));
      localStorage.setItem(fixedKey,JSON.stringify(fixedAccounts));
+     localStorage.setItem(creditCardsKey,JSON.stringify(creditCards));
      // Envia a mescla ao banco para que os dispositivos passem a compartilhar o mesmo conjunto.
      await syncToCloud();
    }else{
