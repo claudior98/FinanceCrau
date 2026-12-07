@@ -37,10 +37,16 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
     <h1>Acesse sua conta</h1>
     <p>Entre para sincronizar seus lançamentos entre computador e celular.</p>
     <form id="authForm">
-      <div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></div>
-      <div class="field"><label for="authPassword">Senha</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Mínimo de 6 caracteres"></div>
+      <div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="username" required placeholder="E-mail cadastrado"></div>
+      <div class="field"><label for="authPassword">Senha</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Sua senha"></div>
       <button class="primary" id="loginBtn" type="submit">Entrar</button>
-      <button class="secondary" id="signupBtn" type="button">Criar minha conta</button>
+    </form>
+    <form id="pinForm" style="display:none">
+      <h1>Validação adicional</h1>
+      <p>Digite o código de acesso para continuar.</p>
+      <div class="field"><label for="accessPin">Código de acesso</label><input id="accessPin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}" required placeholder="Código de 4 dígitos"></div>
+      <button class="primary" id="pinBtn" type="submit">Validar código</button>
+      <button class="secondary" id="backToLoginBtn" type="button">Voltar</button>
     </form>
     <div class="auth-message" id="authMessage" role="status"></div>
   </div>
@@ -499,38 +505,71 @@ async function login(event){
  try{
    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
    if(error)throw error;
-   if(data.user)await loadUserData(data.user);
+   if(data.user)showPinGate(data.user);
  }catch(error){setAuthMessage(error.message||'Não foi possível entrar.',true)}
  finally{btn.disabled=false;btn.textContent='Entrar'}
 }
-async function signup(){
- const email=$('authEmail').value.trim(),password=$('authPassword').value;
- if(!email||password.length<6){setAuthMessage('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.',true);return}
- const btn=$('signupBtn');btn.disabled=true;btn.textContent='Criando conta...';
- try{
-   const {data,error}=await supabaseClient.auth.signUp({email,password});
-   if(error)throw error;
-   if(data.session&&data.user){await loadUserData(data.user)}
-   else{setAuthMessage('Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois faça login.')}
- }catch(error){setAuthMessage(error.message||'Não foi possível criar a conta.',true)}
- finally{btn.disabled=false;btn.textContent='Criar minha conta'}
+let pendingPinUser=null;
+const ACCESS_PIN='1921';
+function showPinGate(user){
+ if(currentUser)return;
+ pendingPinUser=user;
+ $('authForm').style.display='none';
+ $('pinForm').style.display='block';
+ $('accessPin').value='';
+ setAuthMessage('Login realizado. Confirme o código adicional para acessar.');
+ $('authScreen').style.display='flex';
+ $('appShell').style.display='none';
 }
+async function verifyAccessPin(event){
+ event.preventDefault();
+ const btn=$('pinBtn');
+ btn.disabled=true;btn.textContent='Validando...';
+ if($('accessPin').value!==ACCESS_PIN){
+   setAuthMessage('Código incorreto. Tente novamente.',true);
+   $('accessPin').value='';
+   $('accessPin').focus();
+   btn.disabled=false;btn.textContent='Validar código';
+   return;
+ }
+ const user=pendingPinUser;
+ if(!user){
+   setAuthMessage('Sua sessão expirou. Entre novamente.',true);
+   $('pinForm').style.display='none';$('authForm').style.display='block';
+   btn.disabled=false;btn.textContent='Validar código';
+   return;
+ }
+ $('pinForm').style.display='none';
+ $('authForm').style.display='block';
+ pendingPinUser=null;
+ btn.disabled=false;btn.textContent='Validar código';
+ await loadUserData(user);
+}
+
 async function logout(){
  await supabaseClient.auth.signOut();
  currentUser=null;
+ pendingPinUser=null;
  $('appShell').style.display='none';
  $('authScreen').style.display='flex';
+ $('pinForm').style.display='none';$('authForm').style.display='block';
  setAuthMessage('Você saiu da sua conta.');
 }
 $('authForm').addEventListener('submit',login);
-$('signupBtn').addEventListener('click',signup);
+$('pinForm').addEventListener('submit',verifyAccessPin);
+$('backToLoginBtn').addEventListener('click',async()=>{
+ pendingPinUser=null;
+ await supabaseClient.auth.signOut();
+ $('pinForm').style.display='none';$('authForm').style.display='block';
+ setAuthMessage('Entre novamente com seu e-mail e senha.');
+});
 supabaseClient.auth.onAuthStateChange((event,session)=>{
- if(session?.user && !currentUser){setTimeout(()=>loadUserData(session.user),0)}
+ if(session?.user && !currentUser){setTimeout(()=>showPinGate(session.user),0)}
  if(!session?.user && currentUser){currentUser=null;$('appShell').style.display='none';$('authScreen').style.display='flex'}
 });
 (async()=>{
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session?.user)await loadUserData(session.user);
+ if(session?.user)showPinGate(session.user);
  else{$('authScreen').style.display='flex';$('appShell').style.display='none'}
 })();
 
