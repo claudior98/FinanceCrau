@@ -157,13 +157,13 @@ main{padding:30px clamp(18px,4vw,48px);max-width:1500px;width:100%;margin:auto}.
   <section id="fixed" style="display:none">
     <div class="panel">
       <div class="panel-head">
-        <div><h2>Contas fixas de <span id="fixedYearLabel"></span></h2><div class="sub">Crie despesas recorrentes que serão lançadas mês a mês até dezembro do ano atual.</div></div>
+        <div><h2>Contas fixas recorrentes (<span id="fixedYearLabel"></span>)</h2><div class="sub">Cadastre uma regra recorrente. Os lançamentos são criados para cada mês e continuam nos anos seguintes.</div></div>
         <button class="primary" onclick="openFixedModal()">＋ Nova conta fixa</button>
       </div>
       <div class="tablewrap"><table><thead><tr><th>Conta</th><th>Categoria</th><th>Vencimento</th><th>Valor mensal</th><th>Aplicadas</th><th>Ações</th></tr></thead><tbody id="fixedRows"></tbody></table></div>
       <div id="fixedEmpty" class="empty" style="display:none">Nenhuma conta fixa cadastrada para este ano.</div>
     </div>
-    <div class="footer">Ao cadastrar, o sistema cria automaticamente uma despesa pendente para cada mês restante do ano. Você poderá marcar cada mês como pago normalmente em Lançamentos.</div>
+    <div class="footer">Os lançamentos fixos aparecem mês a mês em Lançamentos. Ao pagar uma conta, selecione “Pago” na coluna Status; essa alteração vale somente para aquele mês.</div>
   </section>
   <section id="transactions" style="display:none">
     <div class="panel">
@@ -596,6 +596,41 @@ function monthDate(year,monthIndex,day){
  const last=new Date(year,monthIndex+1,0).getDate();
  return `${year}-${String(monthIndex+1).padStart(2,'0')}-${String(Math.min(day,last)).padStart(2,'0')}`;
 }
+function ensureFixedEntriesThroughYear(targetYear=Number(selectedMonth().slice(0,4))){
+ const yearLimit=Number(targetYear);
+ if(!Number.isInteger(yearLimit))return false;
+ let changed=false;
+ fixedAccounts.forEach(account=>{
+   const startYear=Number(account.year)||yearLimit;
+   if(yearLimit<startYear)return;
+   const startMonth=Math.min(11,Math.max(0,Number(account.startMonth)||0));
+   for(let year=startYear;year<=yearLimit;year++){
+     const firstMonth=year===startYear?startMonth:0;
+     for(let month=firstMonth;month<12;month++){
+       const expectedId=String(account.id)+'-'+year+'-'+(month+1);
+       const exists=entries.some(e=>String(e.id)===expectedId||(String(e.fixedAccountId||'')===String(account.id)&&Number(e.fixedYear)===year&&Number(e.fixedMonth)===month));
+       if(exists)continue;
+       entries.push({
+         id:expectedId,
+         date:monthDate(year,month,account.day),
+         type:'Despesa',
+         description:account.description,
+         category:account.category,
+         amount:Number(account.amount)||0,
+         payment:account.payment||'Boleto',
+         status:'Pendente',
+         notes:'Conta fixa automática',
+         fixedAccountId:account.id,
+         fixedYear:year,
+         fixedMonth:month
+       });
+       changed=true;
+     }
+   }
+ });
+ if(changed)localStorage.setItem(key,JSON.stringify(entries));
+ return changed;
+}
 function openFixedModal(){
  $('fixedForm').reset();
  $('fixedCategory').innerHTML=categories.map(c=>`<option>${c}</option>`).join('');
@@ -608,10 +643,12 @@ function closeFixedModal(){$('fixedModalBack').classList.remove('show')}
 function renderFixedAccounts(){
  const year=new Date().getFullYear();
  $('fixedYearLabel').textContent=year;
- const rows=fixedAccounts.filter(a=>Number(a.year)===year);
+ const rows=fixedAccounts;
  $('fixedRows').innerHTML=rows.map(a=>{
-   const applied=entries.filter(e=>e.fixedAccountId===a.id&&Number(e.fixedYear)===year).length;
-   return `<tr><td><b>${esc(a.description)}</b></td><td>${esc(a.category)}</td><td>Todo dia ${a.day}</td><td class="amount">${money(a.amount)}</td><td>${applied}/${12-Number(a.startMonth)}</td><td class="row-actions"><button onclick="removeFixedAccount('${a.id}')" title="Excluir conta fixa">×</button></td></tr>`;
+   const applied=entries.filter(e=>String(e.fixedAccountId)===String(a.id)&&Number(e.fixedYear)===year).length;
+   const startYear=Number(a.year)||year;
+   const expected=year<startYear?0:(year===startYear?12-Math.min(11,Math.max(0,Number(a.startMonth)||0)):12);
+   return `<tr><td><b>${esc(a.description)}</b></td><td>${esc(a.category)}</td><td>Todo dia ${a.day}</td><td class="amount">${money(a.amount)}</td><td>${applied}/${expected}</td><td class="row-actions"><button onclick="removeFixedAccount('${a.id}')" title="Excluir conta fixa">×</button></td></tr>`;
  }).join('');
  $('fixedEmpty').style.display=rows.length?'none':'block';
 }
@@ -637,26 +674,9 @@ $('fixedForm').addEventListener('submit',ev=>{
  };
  if(!account.description||!Number.isFinite(account.amount)||account.amount<=0)return;
  fixedAccounts.push(account);
- for(let m=account.startMonth;m<12;m++){
-   const exists=entries.some(e=>e.fixedAccountId===account.id&&Number(e.fixedYear)===year&&Number(e.fixedMonth)===m);
-   if(exists)continue;
-   entries.push({
-     id:`${account.id}-${year}-${m+1}`,
-     date:monthDate(year,m,account.day),
-     type:'Despesa',
-     description:account.description,
-     category:account.category,
-     amount:account.amount,
-     payment:account.payment,
-     status:'Pendente',
-     notes:'Conta fixa automática',
-     fixedAccountId:account.id,
-     fixedYear:year,
-     fixedMonth:m
-   });
- }
+ ensureFixedEntriesThroughYear(year);
  save();closeFixedModal();renderFixedAccounts();
- toast(`Conta fixa criada para ${12-account.startMonth} mês(es) de ${year}`);
+ toast(`Conta fixa criada e lançamentos gerados até dezembro de ${year}`);
 });
 
 function renderDashboard(){
@@ -699,8 +719,22 @@ function renderDashboard(){
 function renderTransactions(){
  const q=$('search').value.toLowerCase(),type=$('typeFilter').value,status=$('statusFilter').value,cat=$('categoryFilter').value;
  const list=[...monthEntries()].filter(e=>(!q||(e.description||'').toLowerCase().includes(q)||(e.notes||'').toLowerCase().includes(q))&&(!type||e.type===type)&&(!status||e.status===status)&&(!cat||e.category===cat)).sort((a,b)=>b.date.localeCompare(a.date));
- $('transactionRows').innerHTML=list.map(e=>`<tr><td>${formatDate(e.date)}</td><td>${esc(e.description)}</td><td>${e.type}</td><td>${esc(e.category)}</td><td>${e.payment}</td><td><span class="pill ${e.status==='Pago'?'paid':'pending'}">${e.status}</span></td><td class="amount" style="text-align:right;color:${e.type==='Receita'?'var(--green)':'var(--red)'}">${e.type==='Receita'?'+':'−'} ${money(e.amount)}</td><td class="row-actions"><button onclick="openModal('${e.id}')" title="Editar">✎</button><button onclick="removeEntry('${e.id}')" title="Excluir">×</button></td></tr>`).join('');
+ $('transactionRows').innerHTML=list.map(e=>{
+   const statusCell=e.fixedAccountId
+     ? '<select class="fixed-status-select" data-entry-id="'+esc(e.id)+'" aria-label="Status da conta fixa"><option value="Pendente" '+(e.status==='Pago'?'':'selected')+'>Pendente</option><option value="Pago" '+(e.status==='Pago'?'selected':'')+'>Pago</option></select>'
+     : '<span class="pill '+(e.status==='Pago'?'paid':'pending')+'">'+esc(e.status)+'</span>';
+   return `<tr><td>${formatDate(e.date)}</td><td>${esc(e.description)}</td><td>${esc(e.type)}</td><td>${esc(e.category)}</td><td>${esc(e.payment)}</td><td>${statusCell}</td><td class="amount" style="text-align:right;color:${e.type==='Receita'?'var(--green)':'var(--red)'}">${e.type==='Receita'?'+':'−'} ${money(e.amount)}</td><td class="row-actions"><button onclick="openModal('${e.id}')" title="Editar">✎</button><button onclick="removeEntry('${e.id}')" title="Excluir">×</button></td></tr>`;
+ }).join('');
+ $('transactionRows').querySelectorAll('.fixed-status-select').forEach(select=>select.addEventListener('change',()=>setFixedEntryStatus(select.dataset.entryId,select.value)));
  $('transactionCount').textContent=list.length+' registro(s)';$('transactionEmpty').style.display=list.length?'none':'block';
+}
+function setFixedEntryStatus(id,status){
+ if(!['Pago','Pendente'].includes(status))return;
+ const entry=entries.find(e=>String(e.id)===String(id)&&e.fixedAccountId);
+ if(!entry)return;
+ entries=entries.map(e=>String(e.id)===String(id)?{...e,status,paidAt:status==='Pago'?isoToday():null}:e);
+ save();
+ toast(status==='Pago'?'Conta fixa marcada como paga':'Conta fixa marcada como pendente');
 }
 function removeEntry(id){if(confirm('Excluir este lançamento?')){entries=entries.filter(e=>e.id!==id);save();toast('Lançamento excluído')}}
 function formatDate(s){return s.split('-').reverse().join('/')}
@@ -801,10 +835,10 @@ async function loadUserData(user){
      localStorage.setItem(creditCardsKey,JSON.stringify(creditCards));
      // Envia a mescla ao banco para que os dispositivos passem a compartilhar o mesmo conjunto.
      await syncToCloud();
-   }else{
-     // Primeiro acesso: migra automaticamente os dados que já estavam neste navegador.
-     await syncToCloud();
    }
+   // Garante as parcelas mensais das regras fixas também nos anos seguintes, sem duplicar as existentes.
+   ensureFixedEntriesThroughYear(Number(selectedMonth().slice(0,4)));
+   await syncToCloud();
    renderAll();renderFixedAccounts();
    setSyncMessage('Sincronizado ✓');
  }catch(error){
@@ -899,7 +933,16 @@ supabaseClient.auth.onAuthStateChange((event,session)=>{
  else{$('authScreen').style.display='flex';$('appShell').style.display='none'}
 })();
 
-$('monthPicker').value=monthNow();$('monthPicker').addEventListener('change',renderAll);
+$('monthPicker').value=monthNow();$('monthPicker').addEventListener('change',()=>{
+ const generated=ensureFixedEntriesThroughYear(Number(selectedMonth().slice(0,4)));
+ if(generated&&currentUser){
+   clearTimeout(cloudSaveTimer);
+   $('syncState').textContent='Novos lançamentos fixos aguardando sincronização...';
+   cloudSaveTimer=setTimeout(syncToCloud,650);
+ }
+ renderAll();
+ renderFixedAccounts();
+});
 $('categoryFilter').innerHTML='<option value="">Todas as categorias</option>'+categories.map(c=>`<option>${c}</option>`).join('');
 renderAll();
 renderFixedAccounts();
