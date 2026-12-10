@@ -833,8 +833,6 @@ async function loadUserData(user){
      localStorage.setItem(key,JSON.stringify(entries));
      localStorage.setItem(fixedKey,JSON.stringify(fixedAccounts));
      localStorage.setItem(creditCardsKey,JSON.stringify(creditCards));
-     // Envia a mescla ao banco para que os dispositivos passem a compartilhar o mesmo conjunto.
-     await syncToCloud();
    }
    // Garante as parcelas mensais das regras fixas também nos anos seguintes, sem duplicar as existentes.
    ensureFixedEntriesThroughYear(Number(selectedMonth().slice(0,4)));
